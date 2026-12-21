@@ -293,8 +293,8 @@ dialog .pairs { display: grid; gap: 8px; }
   .teams.of3 .teambox { grid-template-columns: 1fr 1fr; }
   .teams.of3 .teamname { grid-column: 1 / -1; }
   .seat { position: relative; left: auto; top: auto; transform: none; width: 33.33%; max-width: 230px; padding: 0 3px; }
-  .pbox { gap: 3px; min-width: 84px; }
-  .pbox::before { inset: -6px -5px; }
+  .pbox { gap: 3px; min-width: 84px; max-width: calc(100% - 12px); }
+  .pbox::before { inset: -9px -9px -11px; } /* the same space around the contents on every side */
   .pbox:has(.hand[data-up="0"])::before { bottom: 6px; }
   .result { padding: 22px 18px; }
   .result .won { gap: 14px; --w: 56px; }
@@ -309,7 +309,7 @@ dialog .pairs { display: grid; gap: 8px; }
   .line .name { font-size: .9375rem; }
   .sets { gap: 3px; }
   .sets span { height: 19px; min-width: 19px; line-height: 19px; padding: 0 3px; font-size: .75rem; border-radius: 5px; }
-  .seat .hand { height: 48px; --mini: 24px; --upw: 36px; --cell: 33.33vw; }
+  .seat .hand { height: 48px; --mini: 24px; --upw: 36px; --cell: calc(33.33vw - 9px); }
   /* Three players in a row: hidden cards thin out to make room for revealed ones. */
   .n4 .seat .hand:not([data-up="0"]) .card:not(.up):not(.pick), .n6 .seat .hand:not([data-up="0"]) .card:not(.up):not(.pick) { --w: 9px; }
   .n4 .seat .hand:not([data-up="0"]):not([data-up="1"]), .n6 .seat .hand:not([data-up="0"]):not([data-up="1"]) { --upw: 30px; }

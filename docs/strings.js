@@ -1,10 +1,11 @@
-// All text lives here. To add a language, copy the `en` block (for example to
-// `ja` or `zh-Hant`), translate the values, and it is picked up from the browser.
-const STRINGS = {
+// All text lives here, one block per language. To add a language, copy the `en`
+// block, translate the values, and list it in LANGUAGES and matchLanguage below.
+export const STRINGS = {
   en: {
+    sep: ', ',
     tagline: 'Find three of a kind. Remember everything.',
     tribute: 'An unofficial fan tribute to {game} by Kaya Miyano,\nmade by {maker} with {claude}', backTo: 'Back to room {code}', credit: 'An unofficial online tribute to {game}, the card game designed by Kaya Miyano and published by Cocktail Games.', creditMore: 'If you enjoy this, buy the original.',
-    toLight: 'Switch to light mode', toDark: 'Switch to dark mode',
+    toLight: 'Switch to light mode', toDark: 'Switch to dark mode', language: 'Language',
     debug: 'Debug mode', debugWhat: 'What debug mode does', debugOn: 'Debug', getLog: 'Debug log',
     debugInfo: 'Records moves, connections, errors and each player\u2019s browser, without names. Nothing is sent until the host saves the log to GitHub, where it is public.',
     logIntro: 'This lists every card revealed so far, so opening it during a game is a peek. It will be public once saved.',
@@ -16,12 +17,12 @@ const STRINGS = {
     swapResults: 'Swap results', editProfile: 'Edit your profile', removePlayer: 'Remove {name}',
     swapWait: 'Waiting for {names}', swapOthers: 'Other teams are swapping cards',
     teamSwapped: 'Team {a} swapped cards', gotCard: 'Team {a} swapped: you got a {n}', cardCount: '{name}: {n} cards',
-    noSwap: 'Team {a} didn\u2019t swap', noSwapKept: 'No swap: {name} kept their cards', teamWins: 'Team {a} wins', noSets: 'No sets', yourTeamWins: 'Your team wins', yourTeam: 'your team',
+    noSwap: 'Team {a} didn\u2019t swap', noSwapKept: 'No swap: {name} kept their cards', teamWins: 'Team {a} wins', noSets: 'No sets', yourTeamWins: 'Your team wins',
     symLow: 'Lowest card in that hand', symHigh: 'Highest card in that hand',
     yourName: 'Your name', namePlaceholder: 'Name', nameRule: 'Letters and numbers only, up to {n}', changePicture: 'Change picture', removePicture: 'Remove picture',
-    createRoom: 'Create a room', roomCode: 'Room code', join: 'Join', joinRoom: 'Join room {code}', or: 'or',
-    room: 'Room {code}', copyLink: 'Copy invite link', scanShort: 'Scan to join', clickCopy: 'Click to copy link', copyCode: 'Copy room code', codeCopied: 'Room code copied', qrLabel: 'QR code that opens the invite link for room {code}', copied: 'Link copied', leave: 'Leave', howTo: 'How to play', rulesShort: 'Rules',
-    you: 'You', host: 'Host', offline: 'Offline', remove: 'Remove', save: 'Save', cancel: 'Cancel', close: 'Close', profile: 'Your profile',
+    createRoom: 'Create a room', roomCode: 'Room code', join: 'Join', joinRoom: 'Join room {code}',
+    copyLink: 'Copy invite link', scanShort: 'Scan to join', clickCopy: 'Click to copy link', copyCode: 'Copy room code', codeCopied: 'Room code copied', qrLabel: 'QR code that opens the invite link for room {code}', copied: 'Link copied', leave: 'Leave', howTo: 'How to play', rulesShort: 'Rules',
+    host: 'Host', offline: 'Offline', save: 'Save', cancel: 'Cancel', close: 'Close', profile: 'Your profile',
     needPlayers: 'You need at least 3 players to start.', waitHost: 'Waiting for {name} to start the game.',
     start: 'Start game', openSeat: 'Open seat',
     askLowest: 'Reveal the lowest card of {name}', askHighest: 'Reveal the highest card of {name}',
@@ -55,11 +56,136 @@ const STRINGS = {
       ['Remember', 'There is no history. What you saw is up to you.'],
     ],
   },
+  'zh-Hant': {
+    sep: '、',
+    tagline: '找出三張相同的牌，記住一切。',
+    tribute: '向 Kaya Miyano 的《{game}》致敬的非官方作品，\n由 {maker} 與 {claude} 共同製作', backTo: '回到房間 {code}', credit: '本作是向《{game}》致敬的非官方線上版。原作由 Kaya Miyano 設計、Cocktail Games 發行。', creditMore: '喜歡的話，請支持原作。',
+    toLight: '切換為淺色模式', toDark: '切換為深色模式', language: '語言',
+    debug: '除錯模式', debugWhat: '除錯模式的用途', debugOn: '除錯中', getLog: '除錯紀錄',
+    debugInfo: '記錄出牌、連線、錯誤和每位玩家的瀏覽器資訊，不含名字。在房主把紀錄存到 GitHub 之前，不會送出任何內容；存上去之後任何人都看得到。',
+    logIntro: '這裡列出目前翻開過的所有牌，遊戲中打開等於偷看。儲存後會公開。',
+    logSave: '存到 GitHub', logDownload: '下載', logUpload: '開啟 GitHub 上傳頁', logLong: '這份紀錄太長，無法直接帶過去。請先下載，再把檔案拖到 GitHub 上傳頁。',
+    mode: '遊戲模式', normal: '一般', coop: '合作', coopTip: '合作模式需要 4 或 6 人',
+    team: '{a} 隊', joinTeam: '加入', leaveTeam: '離隊', teamsSet: '隊伍由房主隨機分配。', randomTeams: '隨機分隊', needTeams: '所有人都選好隊伍才能開始。', pickTeam: '選一隊，或等房主隨機分配。',
+    swapWith: '要和 {name} 換一張牌嗎？', swapHint: '選一張偷偷交給隊友。兩人都同意才會交換。', keep: '不換牌', give: '把 {n} 給 {name}？', giveHint: '想換別張，直接點那張牌。', confirmSwap: '確定',
+    waitRejoin: '等待 {names} 重新加入', leftGame: '{names} 離開了遊戲', leftText: '遊戲已暫停，對方回來後會自動繼續。回到房間會結束所有人的這一局。',
+    swapResults: '換牌結果', editProfile: '編輯個人資料', removePlayer: '移除 {name}',
+    swapWait: '等待 {names}', swapOthers: '其他隊伍正在換牌',
+    teamSwapped: '{a} 隊換了牌', gotCard: '{a} 隊換了牌：你拿到 {n}', cardCount: '{name}：{n} 張牌',
+    noSwap: '{a} 隊沒有換牌', noSwapKept: '沒有換牌：{name} 選擇不換', teamWins: '{a} 隊獲勝', noSets: '沒有牌組', yourTeamWins: '你們隊獲勝',
+    symLow: '那位玩家手上最小的牌', symHigh: '那位玩家手上最大的牌',
+    yourName: '你的名字', namePlaceholder: '名字', nameRule: '只能用文字和數字，最多 {n} 個字', changePicture: '更換頭像', removePicture: '移除頭像',
+    createRoom: '建立房間', roomCode: '房間代碼', join: '加入', joinRoom: '加入房間 {code}',
+    copyLink: '複製邀請連結', scanShort: '掃描加入', clickCopy: '點一下複製連結', copyCode: '複製房間代碼', codeCopied: '已複製房間代碼', qrLabel: '房間 {code} 的邀請連結 QR 碼', copied: '已複製連結', leave: '離開', howTo: '玩法說明', rulesShort: '規則',
+    host: '房主', offline: '離線', save: '儲存', cancel: '取消', close: '關閉', profile: '個人資料',
+    needPlayers: '至少要 3 位玩家才能開始。', waitHost: '等待 {name} 開始遊戲。',
+    start: '開始遊戲', openSeat: '空位',
+    askLowest: '翻開 {name} 最小的牌', askHighest: '翻開 {name} 最大的牌',
+    middleCard: '中間第 {i} 張牌，尚未翻開', yourTurn: '輪到你了', pickAny: '選一張發亮的牌',
+    find: '再找一張 {n}', turnOf: '輪到 {name}', miss: '不一樣', hit: '三張 {n}！',
+    winsAlone: '單獨就能獲勝', linkedTo: '與 {a} 相連', cardLabel: '{n}，{links}',
+    youWin: '你贏了', wins: '{name} 獲勝', withSeven: '集齊三張 7', withPair: '集齊相連的 {a} 和 {b}',
+    again: '再玩一局', backToRoom: '回到房間', waitAgain: '等待房主重新發牌。',
+    connecting: '正在連線到房間…', reconnecting: '連線中斷，正在重新連線…',
+    step1: '連上配對服務', step2: '等待房主回應', step3: '直接連線到房主', step4: '加入房間', stepServer: '連上遊戲伺服器',
+    attempt: '第 {n} 次嘗試', slow: '連線時間比平常久。',
+    why0: '瀏覽器連不上配對服務。請關閉 VPN 或廣告阻擋工具，或換個網路。',
+    why1: '房主沒有回應。請房主把遊戲留在畫面上，或重新整理。',
+    why2: '房主有回應，但你們的網路無法直接連線。請切換 Wi-Fi 和行動數據，或改用手機熱點。房主也可以試試。',
+    why3: '已連上房主，但房間沒有回應。請雙方都重新整理。',
+    whyServer: '瀏覽器連不上遊戲伺服器。請檢查網路，或換個網路試試。',
+    details: '連線細節', copyReport: '複製報告', sendReport: '送到 GitHub', sendNote: '會開啟已填好報告的 GitHub 頁面。你需要 GitHub 帳號，而且報告會公開。', reportCopied: '已複製報告', reportNote: '不包含名字或網路位址。',
+    connInfo: '連線資訊', connIntro: '玩家加入時，這個瀏覽器看到的狀況。如果有人卡住，請複製這份和對方的報告。',
+    endGame: '結束遊戲', endSure: '要結束所有人的這一局嗎？', endText: '所有人會回到房間，這一局無法復原。', keepPlaying: '繼續玩',
+    notice_ended: '{name} 結束了遊戲', notice_back: '{name} 帶大家回到房間',
+    leaveSure: '要離開嗎？', leaveHost: '你是房主，離開後房間會關閉。', leaveGuest: '你可以從首頁回來。', stay: '留下',
+    err_missing: '找不到這個代碼的房間，請向房主確認。', err_playing: '這個房間正在遊戲中。請房主先回到房間，你再加入。',
+    err_full: '這個房間已經有 6 位玩家。', err_removed: '房主把你移出了房間。', err_bad: '無法加入，請重新整理再試一次。',
+    err_picture: '無法讀取這個圖片檔，請改用 JPG 或 PNG。', err_code: '房間代碼是 5 個英文字母或數字。',
+    rules: [
+      ['目標', '集齊兩組相連的牌（每組三張），或是集齊三張 7。每張牌下方都寫著和它相連的數字。'],
+      ['輪到你時', '一次一張，翻開兩張牌。可以翻中間的任何一張，也可以翻任何人手上還沒翻開的最小或最大的牌。能選的牌都會發出黃光。'],
+      ['如果相同', '你可以再翻第三張。找到最後一張相同的牌，三張就都歸你。'],
+      ['如果不同', '你的回合結束。翻開的牌外框會倒數，接著牌回到原位，換下一位。'],
+      ['合作模式', '4 或 6 人，兩人一隊。所有牌都發完，中間沒有牌。隊友坐在對面，一起收集牌組。開局前，以及每次有其他隊集齊一組時，隊友可以偷偷交換一張牌。除此之外不能給任何暗示！'],
+      ['記住', '遊戲不會留下紀錄，看過什麼全靠自己記。'],
+    ],
+  },
+  ja: {
+    sep: '、',
+    tagline: '同じ数字を3枚。すべてを覚えよう。',
+    tribute: 'Kaya Miyano 作『{game}』への非公式トリビュート、\n制作：{maker} with {claude}', backTo: 'ルーム {code} に戻る', credit: 'Kaya Miyano がデザインし、Cocktail Games が発売するカードゲーム『{game}』への非公式オンライントリビュートです。', creditMore: '気に入ったら、ぜひ原作をお買い求めください。',
+    toLight: 'ライトモードに切り替え', toDark: 'ダークモードに切り替え', language: '言語',
+    debug: 'デバッグモード', debugWhat: 'デバッグモードについて', debugOn: 'デバッグ中', getLog: 'デバッグログ',
+    debugInfo: '操作、接続、エラー、各プレイヤーのブラウザを記録します。名前は含みません。ホストが GitHub に保存するまで何も送信されず、保存すると誰でも見られるようになります。',
+    logIntro: 'これまでにめくられたカードがすべて載っています。ゲーム中に開くと、のぞき見になります。保存すると公開されます。',
+    logSave: 'GitHub に保存', logDownload: 'ダウンロード', logUpload: 'GitHub のアップロード画面を開く', logLong: 'ログが長すぎて直接渡せません。ダウンロードしてから、GitHub のアップロード画面にドロップしてください。',
+    mode: 'ゲームモード', normal: '通常', coop: '協力', coopTip: '協力モードは4人または6人で遊べます',
+    team: 'チーム{a}', joinTeam: '参加', leaveTeam: '抜ける', teamsSet: 'チームはホストがランダムに決めました。', randomTeams: 'ランダムに分ける', needTeams: '全員がチームに入ると始められます。', pickTeam: 'チームを選ぶか、ホストの抽選を待ってください。',
+    swapWith: '{name} とカードを交換しますか？', swapHint: 'こっそり渡す1枚を選んでください。2人とも同意すると交換されます。', keep: '交換しない', give: '{name} に {n} を渡しますか？', giveHint: '変えたいときは、別のカードを選んでください。', confirmSwap: '決定',
+    waitRejoin: '{names} の再参加を待っています', leftGame: '{names} が退出しました', leftText: 'ゲームは一時停止中です。戻ってくると自動で再開します。ルームに戻ると、全員のゲームが終了します。',
+    swapResults: '交換の結果', editProfile: 'プロフィールを編集', removePlayer: '{name} を外す',
+    swapWait: '{names} を待っています', swapOthers: 'ほかのチームが交換中です',
+    teamSwapped: 'チーム{a}が交換しました', gotCard: 'チーム{a}が交換：{n} を受け取りました', cardCount: '{name}：{n}枚',
+    noSwap: 'チーム{a}は交換しませんでした', noSwapKept: '交換なし：{name} が交換しませんでした', teamWins: 'チーム{a}の勝ち', noSets: 'セットなし', yourTeamWins: 'あなたのチームの勝ち',
+    symLow: 'その手札でいちばん小さいカード', symHigh: 'その手札でいちばん大きいカード',
+    yourName: '名前', namePlaceholder: '名前', nameRule: '文字と数字のみ、{n}文字まで', changePicture: '画像を変更', removePicture: '画像を削除',
+    createRoom: 'ルームを作る', roomCode: 'ルームコード', join: '参加', joinRoom: 'ルーム {code} に参加',
+    copyLink: '招待リンクをコピー', scanShort: 'スキャンして参加', clickCopy: 'クリックでコピー', copyCode: 'ルームコードをコピー', codeCopied: 'ルームコードをコピーしました', qrLabel: 'ルーム {code} の招待リンクの QR コード', copied: 'リンクをコピーしました', leave: '退出', howTo: '遊び方', rulesShort: 'ルール',
+    host: 'ホスト', offline: 'オフライン', save: '保存', cancel: 'キャンセル', close: '閉じる', profile: 'プロフィール',
+    needPlayers: '始めるには3人以上必要です。', waitHost: '{name} がゲームを始めるのを待っています。',
+    start: 'ゲーム開始', openSeat: '空席',
+    askLowest: '{name} のいちばん小さいカードをめくる', askHighest: '{name} のいちばん大きいカードをめくる',
+    middleCard: '中央のカード {i}、裏向き', yourTurn: 'あなたの番です', pickAny: '光っているカードを選んでください',
+    find: 'もう1枚の {n} を探そう', turnOf: '{name} の番です', miss: '不一致', hit: '{n} が3枚そろいました！',
+    winsAlone: '単独で勝ち', linkedTo: '{a} とつながる', cardLabel: '{n}、{links}',
+    youWin: 'あなたの勝ち', wins: '{name} の勝ち', withSeven: '7を3枚そろえました', withPair: 'つながる {a} と {b} をそろえました',
+    again: 'もう一度遊ぶ', backToRoom: 'ルームに戻る', waitAgain: 'ホストが次のゲームを始めるのを待っています。',
+    connecting: 'ルームに接続しています…', reconnecting: '接続が切れました。再接続しています…',
+    step1: 'マッチングサービスに接続', step2: 'ホストの応答を待つ', step3: 'ホストに直接接続', step4: 'ルームに参加', stepServer: 'ゲームサーバーに接続',
+    attempt: '{n}回目の試行', slow: 'いつもより時間がかかっています。',
+    why0: 'マッチングサービスに接続できません。VPN や広告ブロッカーをオフにするか、別のネットワークを試してください。',
+    why1: 'ホストが応答していません。ゲームを画面に表示したままにするか、再読み込みするよう伝えてください。',
+    why2: 'ホストは応答しましたが、お互いのネットワークが直接接続を妨げています。Wi-Fi とモバイル通信を切り替えるか、テザリングを試してください。ホスト側でも試せます。',
+    why3: 'ホストには接続できましたが、ルームが応答しません。2人ともページを再読み込みしてください。',
+    whyServer: 'ゲームサーバーに接続できません。接続を確認するか、別のネットワークを試してください。',
+    details: '接続の詳細', copyReport: 'レポートをコピー', sendReport: 'GitHub に送る', sendNote: 'レポートが入力された GitHub のページが開きます。GitHub アカウントが必要で、レポートは公開されます。', reportCopied: 'レポートをコピーしました', reportNote: '名前やネットワークアドレスは含まれません。',
+    connInfo: '接続情報', connIntro: 'プレイヤーが参加したときに、このブラウザで起きたことです。参加できない人がいたら、これと相手のレポートをコピーしてください。',
+    endGame: 'ゲームを終了', endSure: '全員のゲームを終了しますか？', endText: '全員がルームに戻ります。このゲームは元に戻せません。', keepPlaying: '続ける',
+    notice_ended: '{name} がゲームを終了しました', notice_back: '{name} が全員をルームに戻しました',
+    leaveSure: '退出しますか？', leaveHost: 'あなたはホストなので、退出するとルームが閉じます。', leaveGuest: 'ホーム画面から戻れます。', stay: '残る',
+    err_missing: 'このコードのルームは見つかりません。ホストに確認してください。', err_playing: 'このルームはゲーム中です。ホストにルームへ戻ってもらってから参加してください。',
+    err_full: 'このルームにはすでに6人います。', err_removed: 'ホストによってルームから外されました。', err_bad: '参加できませんでした。再読み込みしてもう一度お試しください。',
+    err_picture: 'この画像ファイルは読み込めません。JPG か PNG をお試しください。', err_code: 'ルームコードは英数字5文字です。',
+    rules: [
+      ['目的', 'つながる数字を2組（各3枚）集めるか、7を3枚集めれば勝ちです。つながる数字は各カードの下に書かれています。'],
+      ['自分の番', 'カードを1枚ずつ、2枚めくります。中央のどのカードでも、誰かの手札でまだめくられていない最小か最大のカードでもかまいません。選べるカードは黄色く光ります。'],
+      ['同じだったら', '3枚目をめくれます。最後の1枚を見つければ、3枚とも獲得です。'],
+      ['違っていたら', '番が終わります。めくったカードの枠がカウントダウンし、カードが元に戻って次の人の番になります。'],
+      ['協力モード', '4人か6人で、2人1組のチーム戦です。カードはすべて配るので、中央にはありません。パートナーは向かい側に座り、集めたセットを共有します。ゲーム開始前と、ほかのチームがセットを集めるたびに、パートナーとこっそり1枚交換できます。それ以外のヒントは禁止です！'],
+      ['覚える', '履歴は残りません。見たカードを覚えておくのはあなた次第です。'],
+    ],
+  },
 };
 
-const pick = navigator.languages.find(l => STRINGS[l]) ?? navigator.languages.map(l => l.split('-')[0]).find(l => STRINGS[l]) ?? 'en';
-document.documentElement.lang = pick;
+export const LANGUAGES = { en: 'English', 'zh-Hant': '繁體中文', ja: '日本語' };
+const KEY = 'trip-o:lang';
+// Which of our languages suits a browser language such as zh-TW or ja-JP.
+export const matchLanguage = tag => (/^zh\b/i.test(tag) ? 'zh-Hant' : /^ja\b/i.test(tag) ? 'ja' : /^en\b/i.test(tag) ? 'en' : null);
+let current = 'en';
+export const language = () => current;
+export function setLanguage(tag, keep = true) {
+  if (!STRINGS[tag]) return;
+  current = tag;
+  if (globalThis.document) document.documentElement.lang = tag;
+  if (keep) try { localStorage.setItem(KEY, tag); } catch {}
+}
+let saved;
+try { saved = globalThis.localStorage?.getItem(KEY); } catch {}
+// The player's own choice first, then the device's languages in order.
+setLanguage(STRINGS[saved] ? saved : (globalThis.navigator?.languages ?? []).map(matchLanguage).find(Boolean) ?? 'en', false);
+
 export const t = (key, vars = {}) => {
-  const s = STRINGS[pick][key] ?? STRINGS.en[key] ?? key;
+  const s = STRINGS[current][key] ?? STRINGS.en[key] ?? key;
   return typeof s === 'string' ? s.replace(/\{(\w+)\}/g, (_, k) => vars[k]) : s;
 };

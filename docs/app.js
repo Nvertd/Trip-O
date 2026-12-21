@@ -1,6 +1,6 @@
 import { links, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { connect, trace, VERSION } from './net.js';
-import { t } from './strings.js';
+import { t, LANGUAGES, language, setLanguage } from './strings.js';
 import { BACKEND, LOG_REPO, LOG_BRANCH } from './config.js';
 import { cleanName, NAME_MAX, MISS_MS, HIT_MS, MESSAGE_MS, BETWEEN_MS } from './room.js';
 import qrcode from './vendor/qrcode.js';
@@ -76,6 +76,30 @@ const EXIT = '<path d="M14 4H6v16h8M11 12h10M17.5 8.5 21 12l-3.5 3.5"/>', BUG = 
 const tool = (path, label, onclick, cls = '') => el('button.link.tool' + cls, { onclick, title: label, ariaLabel: label }, icon(path), el('span.word', {}, label));
 const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>', MOON = '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.500z"/>';
 
+const GLOBE = '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5.5 5.5 5.5 12.5 0 18M12 3c-5.5 5.5-5.5 12.5 0 18"/>';
+// Opens a short list of languages. Choosing one redraws the page in place.
+function languageButton() {
+  const box = el('.language');
+  const close = () => { box.querySelector('.menu')?.remove(); b.ariaExpanded = 'false'; removeEventListener('pointerdown', outside, true); removeEventListener('keydown', escape); };
+  const outside = e => { if (!box.contains(e.target)) close(); };
+  const escape = e => { if (e.key === 'Escape') { close(); b.focus(); } };
+  const b = el('button.link.iconbtn', { type: 'button', title: t('language'), ariaLabel: t('language'), ariaHasPopup: 'true', ariaExpanded: 'false', onclick: () => {
+    if (box.querySelector('.menu')) return close();
+    box.append(el('.menu', {}, Object.entries(LANGUAGES).map(([tag, name]) => el('button', { type: 'button', lang: tag, ariaPressed: String(tag === language()), onclick: () => {
+      close();
+      setLanguage(tag);
+      if (state) {
+        table = null;
+        render();
+      } else home();
+    } }, name))));
+    b.ariaExpanded = 'true';
+    addEventListener('pointerdown', outside, true);
+    addEventListener('keydown', escape);
+  } }, icon(GLOBE));
+  box.append(b);
+  return box;
+}
 function themeButton() {
   const root = document.documentElement;
   const b = el('button.link.iconbtn', { type: 'button', onclick: () => {
@@ -116,7 +140,7 @@ function showCard(c, n) { // n = 0 turns it face down
       return s;
     }));
     c.face.replaceChildren(el('b', {}, String(n)), foot);
-    c.setAttribute('aria-label', t('cardLabel', { n, links: n === 7 ? t('winsAlone') : t('linkedTo', { a: l.join(', ') }) }));
+    c.setAttribute('aria-label', t('cardLabel', { n, links: n === 7 ? t('winsAlone') : t('linkedTo', { a: l.join(t('sep')) }) }));
     if (c.tagName !== 'BUTTON') c.setAttribute('role', 'img');
   } else {
     c.wipe = setTimeout(() => c.face.replaceChildren(), 450); // leave nothing behind to peek at
@@ -214,7 +238,7 @@ function editProfile() {
 function credit(key) {
   const [before, rest] = t(key, { game: '\u0000', maker: '\u0001', claude: '\u0002' }).split('\u0000'), [after, end] = rest.split('\u0001');
   return el('p.credit', {}, before, el('a', { href: 'https://www.cocktailgames.com/en/game/trio/', target: '_blank', rel: 'noopener' }, 'Trio'), after, end && el('strong', {}, 'Nvertd'), end?.split('\u0002')[0] ?? '',
-    end && el('a', { href: 'https://claude.ai', target: '_blank', rel: 'noopener' }, 'Claude'), key === 'credit' ? ' ' + t('creditMore') : '');
+    end && el('a', { href: 'https://claude.ai', target: '_blank', rel: 'noopener' }, 'Claude'), end?.split('\u0002')[1] ?? '', key === 'credit' ? ' ' + t('creditMore') : '');
 }
 function howTo() {
   dialog(el('h2', {}, t('howTo')), el('dl', {}, t('rules').map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))),
@@ -425,7 +449,7 @@ function home(error) {
     err.textContent = t('err_code');
     err.hidden = false;
   };
-  screen(el('.home', {}, el('.corner', {}, themeButton()), el('div.homebox.split', {},
+  screen(el('.home', {}, el('.corner', {}, languageButton(), themeButton()), el('div.homebox.split', {},
     el('.brand', {}, el('.fan', { ariaHidden: 'true' }, [2, 5, 9].map(faceUp)), el('h1', {}, 'Trip-O'), credit('tribute'), el('p', {}, t('tagline'))),
     el('.setup', {}, profileFields(draft), err,
     el('.actions', {},
@@ -481,7 +505,7 @@ function lobby() {
   const exit = el('button.link.iconbtn', { type: 'button', title: t('leave'), ariaLabel: t('leave'), onclick: leave }, icon(EXIT));
   screen(el('.home.lobby', {}, el('.corner.left', {}, exit), el('.corner', {}, debugTools(),
     el('button.btn.howto', { type: 'button', onclick: howTo }, t('howTo')),
-    el('button.link.iconbtn', { type: 'button', title: t('connInfo'), ariaLabel: t('connInfo'), onclick: connInfo }, icon(SIGNAL)), themeButton()), el('div.homebox', {},
+    el('button.link.iconbtn', { type: 'button', title: t('connInfo'), ariaLabel: t('connInfo'), onclick: connInfo }, icon(SIGNAL)), languageButton(), themeButton()), el('div.homebox', {},
     el('.share', {},
       el('button.qrbtn', { type: 'button', title: t('copyLink'), ariaLabel: t('copyLink'), onclick: copyLink }, qr(), el('small.muted', {}, t('clickCopy'))),
       el('div', {}, el('.coderow', {}, el('h1', {}, code), el('button.iconbtn', { type: 'button', title: t('copyCode'), ariaLabel: t('copyCode'), onclick: copyCode }, icon(COPY))), el('p.muted', {}, t('scanShort')))),
@@ -538,7 +562,7 @@ function buildTable(g) {
 
   T.view = el('.game', {},
     el('header.top', {}, T.self, T.debug = el('span'),
-      tool(BOOK, t('rulesShort'), howTo), T.end = tool(STOP, t('endGame'), endGame), tool(EXIT, t('leave'), leave), themeButton(), T.board),
+      tool(BOOK, t('rulesShort'), howTo), T.end = tool(STOP, t('endGame'), endGame), tool(EXIT, t('leave'), leave), languageButton(), themeButton(), T.board),
     T.root, T.mine);
   T.place = () => (small.matches && n > 4 ? T.slot : T.view.firstChild).prepend(T.self);
   T.place();
@@ -627,13 +651,13 @@ function swapStatus(g, sw, choice) {
   if (sw.mine === 'wait' && choice != null) return [t('give', { n: g.seats.find(s => s.id === state.you).hand[choice], name }),
     el('span.choices', {}, el('button.btn.primary', { onclick: () => net.send({ t: 'swap', i: choice }) }, t('confirmSwap')), keep), el('small', {}, t('giveHint'))];
   if (sw.mine === 'wait') return [t('swapWith', { name }), el('span.choices', {}, keep), el('small', {}, t('swapHint'))];
-  return [sw.mine === null ? t('swapOthers') : t('swapWait', { names: sw.waiting.map(nameOf).join(', ') })];
+  return [sw.mine === null ? t('swapOthers') : t('swapWait', { names: sw.waiting.map(nameOf).join(t('sep')) })];
 }
 
 // The host can end the wait. It cannot be closed: it goes away when everyone is back.
 function askHost(T, missing) {
   clearTimeout(T.asking);
-  const names = missing.join(', ');
+  const names = missing.join(t('sep'));
   if (!names || state.you !== state.host) {
     T.ask?.remove();
     T.ask = null;
@@ -713,7 +737,7 @@ function drawTable() {
 
   const name = nameOf(g.turn), n = g.shown[0];
   T.status.replaceChildren(...(
-    g.phase === 'over' ? [] : paused ? [t('waitRejoin', { names: missing.join(', ') })] : g.phase === 'results' ? [t('swapResults')] : swapping ? swapStatus(g, swapping, T.choice) : g.phase === 'miss' ? [t('miss')] : g.phase === 'hit' ? [t('hit', { n })]
+    g.phase === 'over' ? [] : paused ? [t('waitRejoin', { names: missing.join(t('sep')) })] : g.phase === 'results' ? [t('swapResults')] : swapping ? swapStatus(g, swapping, T.choice) : g.phase === 'miss' ? [t('miss')] : g.phase === 'hit' ? [t('hit', { n })]
     : myTurn ? [n ? t('find', { n }) : t('yourTurn'), el('small', {}, t('pickAny'))]
     : [t('turnOf', { name })]));
 

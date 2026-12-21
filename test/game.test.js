@@ -1,3 +1,4 @@
+import { STRINGS, matchLanguage } from '../docs/strings.js';
 import { readFileSync } from 'node:fs';
 import { stamped } from '../stamp.js';
 import test from 'node:test';
@@ -409,4 +410,18 @@ test('the game pauses while anyone is away and carries on when they are back', (
   room.offline(other);
   room.message(key(0), { t: 'lobby' });
   assert.equal(room.game, null, 'the host can stop waiting');
+});
+
+test('every language has every text, with the same blanks to fill in', () => {
+  const app = readFileSync(new URL('../docs/app.js', import.meta.url), 'utf8');
+  const blanks = s => [...String(s).matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
+  const keys = Object.keys(STRINGS.en).sort();
+  for (const [name, text] of Object.entries(STRINGS)) {
+    assert.deepEqual(Object.keys(text).sort(), keys, name);
+    for (const k of keys) if (k !== 'rules') assert.deepEqual(blanks(text[k]), blanks(STRINGS.en[k]), `${name} ${k}`);
+    assert.equal(text.rules.length, STRINGS.en.rules.length);
+    assert.match(text.tribute, /\{game\}[^]*\{maker\}[^]*\{claude\}/, 'the credit line is built in this order');
+  }
+  for (const [, k] of app.matchAll(/\bt\('(\w+)'/g)) if (!k.endsWith('_')) assert.ok(k in STRINGS.en, 'missing text ' + k);
+  assert.deepEqual(['zh-TW', 'zh-Hant-HK', 'ja-JP', 'en-GB', 'fr'].map(matchLanguage), ['zh-Hant', 'zh-Hant', 'ja', 'en', null]);
 });

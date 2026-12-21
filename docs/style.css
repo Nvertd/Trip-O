@@ -13,7 +13,7 @@
   --cw: clamp(50px, min(9.4vh, 6vw), 84px);   /* middle card width */
   --hw: clamp(50px, min(9.4vh, 7vw), 84px);   /* own hand card width */
   --ease: cubic-bezier(.3, .7, .2, 1);
-  font-family: "Red Hat Display", system-ui, "Noto Sans TC", "Noto Sans JP", sans-serif;
+  font-family: "Red Hat Display", var(--cjk, system-ui), system-ui, sans-serif;
   color: var(--ink); background: var(--bg); font-size: 16px; line-height: 1.45;
 }
 [data-theme="light"] {
@@ -28,6 +28,10 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }
+:root:lang(zh-Hant) { --cjk: "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei"; }
+:root:lang(ja) { --cjk: "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", "Meiryo"; }
+:root:lang(zh-Hant), :root:lang(ja) { line-break: strict; }
+:root:lang(ja) :is(p, dd, h2, small) { word-break: auto-phrase; }
 [hidden] { display: none !important; }
 body { min-height: 100dvh; -webkit-tap-highlight-color: transparent; }
 button, input { font: inherit; color: inherit; }
@@ -102,6 +106,11 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .icon { display: grid; place-items: center; }
 .icon svg { width: 22px; height: 22px; }
 .iconbtn { min-width: 44px; display: grid; place-items: center; }
+.language { position: relative; }
+.menu { position: absolute; right: 0; top: 100%; z-index: 12; display: grid; min-width: 150px; padding: 6px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1.5px var(--line), 0 14px 40px #0008; }
+.menu button { min-height: 44px; padding: 0 14px; border-radius: 8px; text-align: left; font-weight: 700; }
+.menu button:hover { background: var(--raise); }
+.menu button[aria-pressed="true"] { background: var(--line); }
 .setting { display: grid; gap: 8px; }
 .settingrow { display: flex; align-items: center; gap: 6px; }
 .settingrow label { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; cursor: pointer; }
@@ -333,7 +342,7 @@ dialog .pairs { display: grid; gap: 8px; }
   .game { height: auto; min-height: 100dvh; grid-template-rows: auto minmax(min-content, 1fr) auto; overflow: visible; overflow-x: clip; }
   .top { padding: 4px 8px; gap: 0; justify-content: flex-end; }
   .top:has(.board) { flex-wrap: wrap; } /* the score takes the line below */
-  .top:has(.board) .self { flex: 0 1 auto; max-width: calc(100% - 186px); }
+  .top:has(.board) .self { flex: 0 1 auto; max-width: calc(100% - 222px); }
   .self { gap: 8px; }
   .self .avatar { --s: 34px; }
   .selfbtn { gap: 8px; }

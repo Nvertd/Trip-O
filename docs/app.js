@@ -26,9 +26,9 @@ function el(spec, props = {}, ...kids) {
 }
 
 const toasts = []; // shown one after another, so none is lost
-function toast(text, onShow) { // onShow runs the moment the message appears
-  if (toasts.some(x => x.text === text) || toasts.length > 3) return onShow?.();
-  toasts.push({ text, onShow });
+function toast(text, onShow, ms = 2400) { // onShow runs the moment the message appears
+  if (toasts.some(x => x.text === text) || toasts.length > 5) return onShow?.();
+  toasts.push({ text, onShow, ms });
   if (toasts.length === 1) nextToast();
 }
 // A message that stays until it is closed.
@@ -46,8 +46,8 @@ function nextToast() {
   toasts[0].onShow?.();
   setTimeout(() => {
     e.classList.remove('show');
-    setTimeout(() => { toasts.shift(); nextToast(); }, 300);
-  }, 2400);
+    setTimeout(() => { toasts.shift(); nextToast(); }, 250);
+  }, toasts[0].ms);
 }
 
 // ---- Cards -----------------------------------------------------------------
@@ -582,26 +582,24 @@ function drawBoard(T, g) {
   }));
 }
 const side = (g, group) => group.map(s => el('.person' + (g.coop ? '.team' + s.team : ''), {}, el('span.pfp', {}, paintAvatar(el('.avatar'), nameOf(s.id), avatars[s.id], seedOf(s.id)), g.coop && badge(s.team)), el('span.pname', {}, nameOf(s.id))));
-// Two face-down cards cross between the partners of every team that swapped.
-function flySwaps(T, g) {
+// Two face-down cards cross between the partners of a team that swapped.
+function flySwap(T, g, team) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const middle = id => { const r = T.seats.get(id).hand.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-  for (const team of g.swapped) {
-    const [a, b] = g.seats.filter(s => s.team === team).map(s => middle(s.id));
-    for (const [from, to] of [[a, b], [b, a]]) {
-      const card = el('.flying', { ariaHidden: 'true' }, el('span.side.back'));
-      const dx = to[0] - from[0], dy = to[1] - from[1], far = Math.hypot(dx, dy) || 1, bow = Math.min(70, far * 0.16);
-      // Each card bows to its own side, so the two pass without touching.
-      const at = (x, y, turn, size) => `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${turn}deg) scale(${size})`;
-      document.body.append(card);
-      card.animate([
-        { transform: at(...from, 0, .6), opacity: 0 },
-        { transform: at(...from, 0, 1), opacity: 1, offset: .14 },
-        { transform: at(from[0] + dx / 2 - dy / far * bow, from[1] + dy / 2 + dx / far * bow, 180, 1.15), opacity: 1, offset: .52 },
-        { transform: at(...to, 360, 1), opacity: 1, offset: .88 },
-        { transform: at(...to, 360, .6), opacity: 0 },
-      ], { duration: 1300, easing: 'ease-in-out', fill: 'both' }).finished.finally(() => card.remove());
-    }
+  const [a, b] = g.seats.filter(s => s.team === team).map(s => middle(s.id));
+  for (const [from, to] of [[a, b], [b, a]]) {
+    const card = el('.flying', { ariaHidden: 'true' }, el('span.side.back'));
+    const dx = to[0] - from[0], dy = to[1] - from[1], far = Math.hypot(dx, dy) || 1, bow = Math.min(70, far * 0.16);
+    // Each card bows to its own side, so the two pass without touching.
+    const at = (x, y, turn, size) => `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${turn}deg) scale(${size})`;
+    document.body.append(card);
+    card.animate([
+      { transform: at(...from, 0, .6), opacity: 0 },
+      { transform: at(...from, 0, 1), opacity: 1, offset: .14 },
+      { transform: at(from[0] + dx / 2 - dy / far * bow, from[1] + dy / 2 + dx / far * bow, 180, 1.15), opacity: 1, offset: .52 },
+      { transform: at(...to, 360, 1), opacity: 1, offset: .88 },
+      { transform: at(...to, 360, .6), opacity: 0 },
+    ], { duration: 1300, easing: 'ease-in-out', fill: 'both' }).finished.finally(() => card.remove());
   }
 }
 function swapStatus(g, sw, choice) {
@@ -627,16 +625,19 @@ function drawTable() {
   const swapping = g.phase === 'swap' ? g.swap : null, ownTeam = g.seats.find(s => s.id === state.you).team;
   if (T.swapNo !== g.swapNo) { // a swap has just been settled
     T.swapNo = g.swapNo;
-    // One message for all teams, in order. The cards fly while it shows.
+    // Team by team, in order: each message appears together with that team's cards.
     const got = T.inSwap && g.got;
-    toast(g.results.map(({ team, ok }) => t(!ok ? 'noSwap' : got && team === ownTeam ? 'gotCard' : 'teamSwapped', { a: TEAMS[team], n: got })).join('\n'), () => {
-      if (table !== T) return;
-      flySwaps(T, g);
-      if (!got) return;
-      T.got = got;
-      drawTable();
-      setTimeout(() => { T.got = null; if (table === T) drawTable(); }, GOT_MS);
-    });
+    for (const { team, ok } of g.results) {
+      const mine = ok && got && team === ownTeam;
+      toast(t(!ok ? 'noSwap' : mine ? 'gotCard' : 'teamSwapped', { a: TEAMS[team], n: got }), () => {
+        if (table !== T || !ok) return;
+        flySwap(T, g, team);
+        if (!mine) return;
+        T.got = got;
+        drawTable();
+        setTimeout(() => { T.got = null; if (table === T) drawTable(); }, GOT_MS);
+      }, g.results.length > 1 ? 1500 : 2400);
+    }
   }
   // Your partner said no: stays until you close it, or until the next swap or the end.
   const no = g.news && g.news.at + ':' + g.news.by;
@@ -676,6 +677,8 @@ function drawTable() {
     : myTurn ? [n ? t('find', { n }) : t('yourTurn'), el('small', {}, t('pickAny'))]
     : away ? [t('isOffline', { name }), state.you === state.host ? el('button.btn', { onclick: () => net.send({ t: 'skip' }) }, t('skip', { name })) : '']
     : [t('turnOf', { name })]));
+
+  T.status.classList.toggle('swapping', !!swapping);
 
   T.over = g.phase === 'over';
   const seen = !!T.result; // only the first showing is animated

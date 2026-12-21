@@ -53,6 +53,7 @@ const BOOK = '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5
 const COPY = '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/>';
 const SIGNAL = '<path d="M2.5 9a14 14 0 0 1 19 0M6 12.8a9 9 0 0 1 12 0M9.3 16.4a4.2 4.2 0 0 1 5.4 0M12 20v.01"/>';
 const CROSS = '<path d="M6 6l12 12M18 6L6 18"/>';
+const STOP = '<circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx=".5"/>';
 const EXIT = '<path d="M14 4H6v16h8M11 12h10M17.5 8.5 21 12l-3.5 3.5"/>', BUG = '<path d="M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM4 8l4 2M20 8l-4 2M3.5 13H8M16 13h4.5M4 19l4-2M20 19l-4-2"/>';
 // Words on wide screens, icons on phones.
 const tool = (path, label, onclick, cls = '') => el('button.link.tool' + cls, { onclick, title: label, ariaLabel: label }, icon(path), el('span.word', {}, label));
@@ -179,8 +180,11 @@ const profile = () => ({ name: me.name, avatar: me.avatar });
 
 function dialog(...kids) {
   const d = el('dialog', { onclose: () => d.remove(), onclick: e => { if (e.target === d) d.close(); } }, el('div', {}, kids.map(k => typeof k === 'function' ? k(() => d.close()) : k)));
+  d.tabIndex = -1;
   document.body.append(d);
   d.showModal();
+  d.focus({ preventScroll: true }); // otherwise the browser jumps to the first button, often at the bottom
+  d.scrollTop = 0;
   return d;
 }
 function editProfile() {
@@ -306,6 +310,7 @@ function onMessage(msg) {
     if (msg.code === 'taken') return enter(newCode(), true, wantDebug);
     return quit(t('err_' + msg.code));
   }
+  if (msg.t === 'notice') return toast(t('notice_' + msg.code, { name: msg.name }));
   if (msg.t === 'log') return showLog(msg.lines);
   if (msg.t === 'avatars') avatars = msg.avatars;
   if (msg.t === 'state') {
@@ -322,6 +327,10 @@ function quit(error) {
   store.set('room' + mySlot, '');
   history.replaceState(null, '', location.pathname + location.search);
   home(error);
+}
+function endGame() {
+  dialog(el('h2', {}, t('endSure')), el('p', {}, t('endText')), close => el('.row', {},
+    el('button.btn.primary', { onclick: () => { close(); net?.send({ t: 'lobby' }); } }, t('endGame')), el('button.btn', { onclick: close }, t('keepPlaying'))));
 }
 function leave() {
   dialog(el('h2', {}, t('leaveSure')), el('p', {}, t(BACKEND === 'peer' && state.host === state.you ? 'leaveHost' : 'leaveGuest')), close => el('.row', {},
@@ -498,7 +507,7 @@ function buildTable(g) {
 
   T.view = el('.game', {},
     el('header.top', {}, T.self, T.debug = el('span'),
-      tool(BOOK, t('rulesShort'), howTo), tool(EXIT, t('leave'), leave), themeButton(), T.board),
+      tool(BOOK, t('rulesShort'), howTo), T.end = tool(STOP, t('endGame'), endGame), tool(EXIT, t('leave'), leave), themeButton(), T.board),
     T.root, T.mine);
   screen(T.view);
   return T;
@@ -598,6 +607,7 @@ function drawTable() {
   if (!table || table.sig !== sig || redeal) table = buildTable(g);
   const T = table, myTurn = g.phase === 'turn' && g.turn === state.you;
   const wait = g.phase === 'miss' ? MISS_MS : g.phase === 'hit' ? HIT_MS : 0;
+  T.end.hidden = state.you !== state.host || g.phase === 'over';
   T.debug.replaceChildren(debugTools() ?? '');
 
   const swapping = g.phase === 'swap' ? g.swap : null;

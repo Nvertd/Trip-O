@@ -38,6 +38,8 @@ const STRINGS = {
     whyServer: 'Your browser can\u2019t reach the game server. Check your connection, or try another network.',
     details: 'Connection details', copyReport: 'Copy report', sendReport: 'Send to GitHub', sendNote: 'Sending opens GitHub with the report filled in. You need a GitHub account, and the report will be public.', reportCopied: 'Report copied', reportNote: 'No names or network addresses are included.',
     connInfo: 'Connection info', connIntro: 'What this browser saw when players joined. If someone is stuck, copy this and their report.',
+    endGame: 'End game', endSure: 'End this game for everyone?', endText: 'Everyone goes back to the room, and this game is lost.', keepPlaying: 'Keep playing',
+    notice_ended: '{name} ended the game', notice_back: '{name} brought everyone back to the room',
     leaveSure: 'Leave this game?', leaveHost: 'You are hosting, so leaving ends the room for everyone.', leaveGuest: 'You can come back with the same link.', stay: 'Stay',
     err_missing: 'There is no open room with that code. Check it with your host.', err_playing: 'That room is in the middle of a game. Ask the host to return to the room, then join.',
     err_full: 'That room already has 6 players.', err_removed: 'The host removed you from the room.', err_bad: 'Could not join. Reload and try again.',

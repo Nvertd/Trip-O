@@ -174,8 +174,11 @@ export class Room {
         this.log(`${p.id} ${msg.i < 0 ? 'keeps cards' : 'offers a card'}`);
         break;
       case 'lobby':
-        if (!isHost || g?.phase !== 'over') return;
+        if (!isHost || !g) return;
+        this.log(g.phase === 'over' ? 'back to room' : 'game ended by host');
         this.game = null;
+        this.schedule(); // drops any countdown still running
+        for (const x of this.players) if (x !== p && x.online) this.send(x.key, { t: 'notice', code: g.phase === 'over' ? 'back' : 'ended', name: p.name });
         break;
       case 'skip': { // someone the game is waiting for has dropped out
         if (!isHost) return;

@@ -271,3 +271,28 @@ test('co-op: everyone learns which teams swapped, nobody learns which cards', ()
   assert.equal(viewFor(g, 'b').got, null);
   assert.equal(viewFor(g, 'a').got, g.seats[0].got);
 });
+
+test('host can end a game at any point, and the others are told', () => {
+  const box = {}, timers = [];
+  const room = new Room({ send: (k, m) => (box[k] ??= []).push(m), save() {}, later: fn => { const x = { fn, on: true }; timers.push(x); return () => { x.on = false; }; } });
+  const key = i => 'secret-key-number-' + i, notices = i => box[key(i)].filter(m => m.t === 'notice');
+  for (let i = 0; i < 3; i++) room.join(key(i), { name: 'P' + i, create: i === 0 });
+  room.message(key(0), { t: 'start' });
+  room.message(key(1), { t: 'lobby' });
+  assert.ok(room.game, 'host only');
+  room.game.middle = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const turn = room.players.find(p => p.id === room.game.seats[room.game.turn].id).key;
+  room.message(turn, { t: 'flip', i: 0 });
+  room.message(turn, { t: 'flip', i: 1 });
+  assert.equal(room.game.phase, 'miss');
+  room.message(key(0), { t: 'lobby' });
+  assert.equal(room.game, null);
+  assert.ok(timers.every(x => !x.on), 'no countdown left running');
+  assert.equal(notices(0).length, 0);
+  for (const i of [1, 2]) assert.deepEqual(notices(i), [{ t: 'notice', code: 'ended', name: 'P0' }]);
+  room.message(key(0), { t: 'start' });
+  assert.ok(room.game, 'a new game can start');
+  room.game.phase = 'over';
+  room.message(key(0), { t: 'lobby' });
+  assert.equal(notices(1).at(-1).code, 'back');
+});

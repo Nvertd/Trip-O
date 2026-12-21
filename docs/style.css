@@ -279,6 +279,7 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 
 /* ---- Dialogs, toast ---- */
 dialog { border: 0; border-radius: 18px; padding: 28px; width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; color: var(--ink); background: var(--surface); }
+dialog:focus { outline: none; }
 dialog::backdrop { background: #232b4273; }
 dialog form, dialog > div { display: grid; gap: 20px; }
 dialog dl { display: grid; gap: 14px; }
@@ -294,7 +295,7 @@ dialog .pairs { display: grid; gap: 8px; }
   .game { height: auto; min-height: 100dvh; grid-template-rows: auto minmax(min-content, 1fr) auto; overflow: visible; overflow-x: clip; }
   .top { padding: 4px 8px; gap: 0; }
   .top:has(.board) { flex-wrap: wrap; } /* the score takes the line below */
-  .top:has(.board) .self { flex: 0 1 auto; max-width: calc(100% - 150px); }
+  .top:has(.board) .self { flex: 0 1 auto; max-width: calc(100% - 186px); }
   .self { gap: 8px; }
   .self .avatar { --s: 34px; }
   .selfbtn { gap: 8px; }

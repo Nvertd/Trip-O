@@ -43,6 +43,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .btn:active { transform: scale(.97); }
 .btn.primary { background: var(--solid); color: var(--on-solid); box-shadow: none; }
 .btn.primary:hover { background: color-mix(in srgb, var(--solid) 86%, var(--bg)); }
+.btn.danger { background: #d5393f; color: #fff; box-shadow: none; }
+.btn.danger:hover { background: #bd2c33; }
 .btn:disabled { opacity: .45; cursor: default; transform: none; }
 .link { font-weight: 700; min-height: 44px; padding: 0 6px; text-underline-offset: 4px; }
 .link:hover { text-decoration: underline; }

@@ -3,7 +3,7 @@
 const STRINGS = {
   en: {
     tagline: 'Find three of a kind. Remember everything.',
-    tribute: 'An unofficial fan tribute to {game} by Kaya Miyano, made by {maker} with Claude', credit: 'An unofficial online tribute to {game}, the card game designed by Kaya Miyano and published by Cocktail Games.', creditMore: 'If you enjoy this, buy the original.',
+    tribute: 'An unofficial fan tribute to {game} by Kaya Miyano, made by {maker} with {claude}', backTo: 'Back to room {code}', credit: 'An unofficial online tribute to {game}, the card game designed by Kaya Miyano and published by Cocktail Games.', creditMore: 'If you enjoy this, buy the original.',
     toLight: 'Switch to light mode', toDark: 'Switch to dark mode',
     debug: 'Debug mode', debugWhat: 'What debug mode does', debugOn: 'Debug', getLog: 'Debug log',
     debugInfo: 'Records moves, connections, errors and each player\u2019s browser, without names. Nothing is sent until the host saves the log to GitHub, where it is public.',
@@ -41,7 +41,7 @@ const STRINGS = {
     connInfo: 'Connection info', connIntro: 'What this browser saw when players joined. If someone is stuck, copy this and their report.',
     endGame: 'End game', endSure: 'End this game for everyone?', endText: 'Everyone goes back to the room, and this game is lost.', keepPlaying: 'Keep playing',
     notice_ended: '{name} ended the game', notice_back: '{name} brought everyone back to the room',
-    leaveSure: 'Leave this game?', leaveHost: 'You are hosting, so leaving ends the room for everyone.', leaveGuest: 'You can come back with the same link.', stay: 'Stay',
+    leaveSure: 'Leave this game?', leaveHost: 'You are hosting, so leaving ends the room for everyone.', leaveGuest: 'You can come back from the home page.', stay: 'Stay',
     err_missing: 'There is no open room with that code. Check it with your host.', err_playing: 'That room is in the middle of a game. Ask the host to return to the room, then join.',
     err_full: 'That room already has 6 players.', err_removed: 'The host removed you from the room.', err_bad: 'Could not join. Reload and try again.',
     err_picture: 'That file could not be read as a picture. Try a JPG or PNG.', err_code: 'Room codes have 5 letters or numbers.',

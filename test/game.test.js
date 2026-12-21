@@ -322,3 +322,41 @@ test('play is held until the last swap result has been shown', () => {
   room.message(who, move);
   assert.equal(g.shown.length, 1);
 });
+
+test('people who left never block new ones: the longest away gives up the place', () => {
+  const real = Date.now;
+  let now = 1000;
+  Date.now = () => now;
+  try {
+    const room = new Room({ send() {}, save() {}, later: () => () => {} });
+    const key = i => 'secret-key-number-' + i, join = i => room.join(key(i), { name: 'P' + i, create: i === 0 }), leave = i => { now += 1000; room.offline(key(i)); };
+    const here = () => room.players.map(p => p.name + (p.online ? '' : '-')).join(' ');
+    for (let i = 0; i < 6; i++) join(i);
+    assert.equal(join(6), 'full');
+    leave(4); leave(2); leave(5);
+    join(4); leave(4); // back and gone again, so now the most recent
+    assert.equal(here(), 'P0 P1 P2- P3 P4- P5-', 'they stay listed as offline');
+    assert.equal(join(6), null);
+    assert.equal(here(), 'P0 P1 P3 P4- P5- P6');
+    assert.equal(join(7), null);
+    assert.equal(here(), 'P0 P1 P3 P4- P6 P7');
+    assert.equal(join(4), null, 'someone still listed gets their own place back');
+    assert.equal(join(2), 'full');
+  } finally { Date.now = real; }
+});
+
+test('co-op: a newcomer can take the team place of someone who left', () => {
+  const room = new Room({ send() {}, save() {}, later: () => () => {} });
+  const key = i => 'secret-key-number-' + i, say = (i, m) => room.message(key(i), m);
+  for (let i = 0; i < 4; i++) room.join(key(i), { name: 'P' + i, create: i === 0 });
+  say(0, { t: 'mode', coop: true });
+  say(0, { t: 'shuffle' });
+  const gone = room.teams.p4;
+  room.offline(key(3));
+  assert.ok(room.locked, 'a reload changes nothing');
+  room.join(key(5), { name: 'New' });
+  assert.equal(room.locked, false);
+  say(5, { t: 'team', team: gone });
+  assert.ok(room.teamsReady);
+  assert.equal(room.teams.p4, undefined);
+});

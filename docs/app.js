@@ -212,8 +212,9 @@ function editProfile() {
 }
 // Credit to the original game, with its name linking to the publisher's page.
 function credit(key) {
-  const [before, rest] = t(key, { game: '\u0000', maker: '\u0001' }).split('\u0000'), [after, end] = rest.split('\u0001');
-  return el('p.credit', {}, before, el('a', { href: 'https://www.cocktailgames.com/en/game/trio/', target: '_blank', rel: 'noopener' }, 'Trio'), after, end && el('strong', {}, 'Nvertd'), end ?? '', key === 'credit' ? ' ' + t('creditMore') : '');
+  const [before, rest] = t(key, { game: '\u0000', maker: '\u0001', claude: '\u0002' }).split('\u0000'), [after, end] = rest.split('\u0001');
+  return el('p.credit', {}, before, el('a', { href: 'https://www.cocktailgames.com/en/game/trio/', target: '_blank', rel: 'noopener' }, 'Trio'), after, end && el('strong', {}, 'Nvertd'), end?.split('\u0002')[0] ?? '',
+    end && el('a', { href: 'https://claude.ai', target: '_blank', rel: 'noopener' }, 'Claude'), key === 'credit' ? ' ' + t('creditMore') : '');
 }
 function howTo() {
   dialog(el('h2', {}, t('howTo')), el('dl', {}, t('rules').map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))),
@@ -325,13 +326,14 @@ function connecting(create) {
 function onMessage(msg) {
   if (msg.t === 'error') {
     if (msg.code === 'taken') return enter(newCode(), true, wantDebug);
+    if (['missing', 'removed'].includes(msg.code) && store.get('last' + mySlot) === code) store.set('last' + mySlot, '');
     return quit(t('err_' + msg.code));
   }
   if (msg.t === 'notice') return toast(t('notice_' + msg.code, { name: msg.name }));
   if (msg.t === 'log') return showLog(msg.lines);
   if (msg.t === 'avatars') avatars = msg.avatars;
   if (msg.t === 'state') {
-    if (!state) { history.replaceState(null, '', '#' + code); store.set('room' + mySlot, code); if (msg.debug) net.send({ t: 'note', text: device() }); }
+    if (!state) { history.replaceState(null, '', '#' + code); store.set('room' + mySlot, code); store.set('last' + mySlot, code); if (msg.debug) net.send({ t: 'note', text: device() }); }
     state = msg;
   }
   if (state) render();
@@ -351,7 +353,8 @@ function endGame() {
 }
 function leave() {
   dialog(el('h2', {}, t('leaveSure')), el('p', {}, t(BACKEND === 'peer' && state.host === state.you ? 'leaveHost' : 'leaveGuest')), close => el('.row', {},
-    el('button.btn.primary', { onclick: () => { close(); quit(); } }, t('leave')), el('button.btn', { onclick: close }, t('stay'))));
+    el('button.btn.primary.first', { onclick: close }, t('stay')), el('button.btn.danger', { onclick: () => { close(); quit(); } }, t('leave'))))
+    .querySelector('.first').focus({ preventScroll: true }); // Enter stays
 }
 async function copyCode() {
   try { await navigator.clipboard.writeText(code); toast(t('codeCopied')); } catch { prompt(t('copyCode'), code); }
@@ -411,7 +414,7 @@ const screen = node => { table = null; sticky(null); $app.replaceChildren(node);
 
 // ---- Home ------------------------------------------------------------------
 function home(error) {
-  const invited = codeFromLink();
+  const invited = codeFromLink(), last = store.get('last' + mySlot);
   const err = el('p.error', { role: 'alert', hidden: !error }, error || '');
   const draft = { ...me, changed: () => saveMe(draft) };
   const field = el('input.field', { maxLength: 5, placeholder: t('roomCode'), ariaLabel: t('roomCode'), autocomplete: 'off', spellcheck: false });
@@ -426,9 +429,10 @@ function home(error) {
     el('.brand', {}, el('.fan', { ariaHidden: 'true' }, [2, 5, 9].map(faceUp)), el('h1', {}, 'Trip-O'), credit('tribute'), el('p', {}, t('tagline'))),
     profileFields(draft), err,
     el('.actions', {},
+      last && last !== invited && el('button.btn.primary', { onclick: () => enter(last, false) }, t('backTo', { code: last })),
       invited
         ? el('button.btn.primary', { onclick: () => enter(invited, false) }, t('joinRoom', { code: invited }))
-        : [el('button.btn.primary', { onclick: () => enter(newCode(), true, wantDebug) }, t('createRoom')), debugSetting(),
+        : [el('button.btn' + (last ? '' : '.primary'), { onclick: () => enter(newCode(), true, wantDebug) }, t('createRoom')), debugSetting(),
            el('form.joinrow', { onsubmit: join }, field, el('button.btn', {}, t('join')))],
       el('button.btn', { onclick: howTo }, t('howTo'))), el('small.muted.build', {}, `build ${BUILD}`))));
 }

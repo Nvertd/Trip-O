@@ -54,13 +54,19 @@ export class Room {
     if (!p) {
       if (msg.create ? this.players.length : !this.players.length) return msg.create ? 'taken' : 'missing';
       if (this.game) return 'playing';
-      if (this.players.length >= MAX_PLAYERS) return 'full';
+      if (this.players.length >= MAX_PLAYERS) { // whoever has been away longest makes room
+        const away = this.players.filter(x => !x.online).sort((a, b) => (a.leftAt ?? 0) - (b.leftAt ?? 0))[0];
+        if (!away) return 'full';
+        this.players = this.players.filter(x => x !== away);
+        this.log(away.id + ' replaced');
+      }
       p = { key, id: 'p' + this.nextId++ };
       if (msg.create) this.debug = msg.debug === true;
       this.players.push(p);
       this.log(p.id + ' join');
     } else this.log(p.id + ' rejoin');
     p.online = true;
+    delete p.leftAt;
     this.setProfile(p, msg);
     this.push();
     this.sendAvatars();
@@ -76,6 +82,7 @@ export class Room {
     const p = this.players.find(x => x.key === key);
     if (!p || !p.online) return;
     p.online = false;
+    p.leftAt = Date.now();
     this.log(p.id + ' offline');
     this.push();
   }
@@ -103,7 +110,8 @@ export class Room {
     for (const id of Object.keys(this.teams)) if (!this.players.some(p => p.id === id)) delete this.teams[id];
     if (!this.teamCount) return;
     const away = this.players.some(p => !p.online && this.teams[p.id] !== undefined);
-    if (this.locked && !this.teamsReady && !away) this.locked = false; // the group has changed
+    const newcomer = this.players.some(p => p.online && this.teams[p.id] === undefined);
+    if (this.locked && !this.teamsReady && (newcomer || !away)) this.locked = false; // the group has changed
     if (this.locked) return;
     for (const p of this.players) if (p.online && this.teams[p.id] >= this.teamCount) delete this.teams[p.id];
     for (let i = 0; i < this.teamCount; i++) for (const p of this.members(i).slice(2)) delete this.teams[p.id];
@@ -165,6 +173,8 @@ export class Room {
         if (!Number.isInteger(msg.team) || msg.team < 0 || msg.team >= this.teamCount) return;
         if (this.members(msg.team).filter(x => x !== p).length >= 2) return;
         this.teams[p.id] = msg.team;
+        // The new pair is complete, so anyone who left loses their claim to it.
+        if (this.members(msg.team).length === 2) for (const x of this.players) if (!x.online && this.teams[x.id] === msg.team) delete this.teams[x.id];
         break;
       case 'shuffle':
         if (!isHost || g || !this.coop || !this.teamCount) return;

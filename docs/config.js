@@ -5,7 +5,7 @@ export const BACKEND = 'peer';
 
 // Only for 'cloudflare'. Leave empty when the Worker also serves this page.
 // To keep the page on GitHub Pages, put the Worker address here,
-// for example 'https://tercet.your-name.workers.dev'.
+// for example 'https://trip-o.your-name.workers.dev'.
 export const WORKER_URL = '';
 
 // Only for 'peer'. Options passed to PeerJS. Add your own TURN server under

@@ -4,11 +4,11 @@
 import { BACKEND, WORKER_URL, PEER_OPTIONS } from './config.js';
 import { Room } from './room.js';
 
-const PREFIX = 'tercet-room-v1-';
+const PREFIX = 'trip-o-room-v1-';
 const PING_MS = 4000;
 const DEAD_MS = 20000;
 const RETRY_MS = 2000;
-const snapshotKey = code => 'tercet:host:' + code;
+const snapshotKey = code => 'trip-o:host:' + code;
 
 // Browsers slow down timers in background tabs, which would freeze the game
 // whenever the host looks at another window. Timers inside a worker keep time.

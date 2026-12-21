@@ -4,8 +4,8 @@ import { t } from './strings.js';
 
 const $app = document.getElementById('app');
 const store = {
-  get(k) { try { return localStorage.getItem('tercet:' + k) ?? ''; } catch { return ''; } },
-  set(k, v) { try { localStorage.setItem('tercet:' + k, v); } catch {} },
+  get(k) { try { return localStorage.getItem('trip-o:' + k) ?? ''; } catch { return ''; } },
+  set(k, v) { try { localStorage.setItem('trip-o:' + k, v); } catch {} },
 };
 
 // el('button.btn', { onclick }, child, ...) builds DOM. Text is never parsed as HTML.
@@ -128,12 +128,12 @@ function editProfile() {
     el('button.btn', { onclick: close }, t('cancel'))));
 }
 // Credit to the original game, with its name linking to the publisher's page.
-function credit(more) {
-  const [before, after] = t('credit', { game: '\u0000' }).split('\u0000');
-  return el('p.credit', {}, before, el('a', { href: 'https://www.cocktailgames.com/en/game/trio/', target: '_blank', rel: 'noopener' }, 'Trio'), after, more ? ' ' + t('creditMore') : '');
+function credit(key) {
+  const [before, after] = t(key, { game: '\u0000' }).split('\u0000');
+  return el('p.credit', {}, before, el('a', { href: 'https://www.cocktailgames.com/en/game/trio/', target: '_blank', rel: 'noopener' }, 'Trio'), after, key === 'credit' ? ' ' + t('creditMore') : '');
 }
 function howTo() {
-  dialog(el('h2', {}, t('howTo')), el('dl', {}, t('rules').map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))), credit(true),
+  dialog(el('h2', {}, t('howTo')), el('dl', {}, t('rules').map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))), credit('credit'),
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
 }
 
@@ -148,15 +148,15 @@ async function myKey() {
   const claim = slot => { mySlot = slot; return make(slot); };
   if (!navigator.locks) return claim(0);
   let hint = '';
-  try { hint = sessionStorage.getItem('tercet:slot'); } catch {}
+  try { hint = sessionStorage.getItem('trip-o:slot'); } catch {}
   for (const slot of [...new Set([hint || 0, 0, 1, 2, 3, 4, 5, 6, 7].map(Number))]) {
     const got = await new Promise(done => {
-      navigator.locks.request('tercet-slot-' + slot, { ifAvailable: true }, lock => {
+      navigator.locks.request('trip-o-slot-' + slot, { ifAvailable: true }, lock => {
         done(!!lock);
         if (lock) return new Promise(() => {}); // held until this tab closes
       });
     });
-    if (got) { try { sessionStorage.setItem('tercet:slot', slot); } catch {} return claim(slot); }
+    if (got) { try { sessionStorage.setItem('trip-o:slot', slot); } catch {} return claim(slot); }
   }
   return crypto.randomUUID();
 }
@@ -219,14 +219,14 @@ function home(error) {
     err.hidden = false;
   };
   screen(el('.home', {}, el('div', {},
-    el('.brand', {}, el('.fan', { ariaHidden: 'true' }, [2, 5, 9].map(faceUp)), el('h1', {}, 'Tercet'), el('p.muted', {}, t('tagline'))),
+    el('.brand', {}, el('.fan', { ariaHidden: 'true' }, [2, 5, 9].map(faceUp)), el('h1', {}, 'Trip-O'), credit('tribute'), el('p', {}, t('tagline'))),
     profileFields(draft), err,
     el('.actions', {},
       invited
         ? el('button.btn.primary', { onclick: () => enter(invited, false) }, t('joinRoom', { code: invited }))
         : [el('button.btn.primary', { onclick: () => enter(newCode(), true) }, t('createRoom')),
            el('form.joinrow', { onsubmit: join }, field, el('button.btn', {}, t('join')))],
-      el('button.link', { onclick: howTo }, t('howTo'))), credit())));
+      el('button.link', { onclick: howTo }, t('howTo'))))));
 }
 
 // ---- Lobby -----------------------------------------------------------------

@@ -3,7 +3,7 @@
 const STRINGS = {
   en: {
     tagline: 'Find three of a kind. Remember everything.',
-    credit: 'An unofficial online tribute to {game}, the card game designed by Kaya Miyano and published by Cocktail Games.', creditMore: 'If you enjoy this, buy the original.',
+    tribute: 'An unofficial fan tribute to {game} by Kaya Miyano', credit: 'An unofficial online tribute to {game}, the card game designed by Kaya Miyano and published by Cocktail Games.', creditMore: 'If you enjoy this, buy the original.',
     yourName: 'Your name', namePlaceholder: 'Name', changePicture: 'Change picture', removePicture: 'Remove picture',
     createRoom: 'Create a room', roomCode: 'Room code', join: 'Join', joinRoom: 'Join room {code}', or: 'or',
     room: 'Room {code}', copyLink: 'Copy invite link', invite: 'Invite', copied: 'Link copied', leave: 'Leave', howTo: 'How to play',

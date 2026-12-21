@@ -1,4 +1,6 @@
-# Tercet
+# Trip-O
+
+*An unofficial fan tribute to Trio by Kaya Miyano*
 
 An online card game for 3 to 6 friends. Find three of a kind by flipping cards in the
 middle or revealing the lowest or highest card in anyone's hand. Win with two linked
@@ -6,7 +8,7 @@ sets (numbers that add up to 7 or differ by 7) or with the three 7s.
 
 ## Credit to the original
 
-Tercet is an unofficial online tribute to **[Trio](https://www.cocktailgames.com/en/game/trio/)**,
+Trip-O is an unofficial online tribute to **[Trio](https://www.cocktailgames.com/en/game/trio/)**,
 designed by **Kaya Miyano**, first released as *nana*, and published by **Cocktail Games**.
 The way this game plays comes from Trio, and the credit for that design belongs to them.
 

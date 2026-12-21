@@ -1,5 +1,5 @@
 {
-  "name": "tercet",
+  "name": "trip-o",
   "main": "worker/index.js",
   "compatibility_date": "2026-06-01",
   "assets": { "directory": "./docs" },

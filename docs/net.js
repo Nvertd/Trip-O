@@ -81,6 +81,15 @@ const every = (fn, ms) => timer(fn, ms, true);
 
 export const connect = opts => (BACKEND === 'cloudflare' ? viaWorker : opts.create || hostedHere(opts) ? asPeerHost : asPeerGuest)(opts);
 
+// How many players are in a room right now, or null when that cannot be known.
+export async function playersHere(code) {
+  if (BACKEND !== 'cloudflare') return null;
+  try {
+    const { here } = await (await fetch(new URL('/room/' + code, WORKER_URL || location.href), { cache: 'no-store' })).json();
+    return Number.isInteger(here) ? here : null;
+  } catch { return null; }
+}
+
 function readSnapshot(code) {
   try { return JSON.parse(localStorage.getItem(snapshotKey(code))); } catch { return null; }
 }

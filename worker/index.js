@@ -7,7 +7,6 @@ export default {
   fetch(request, env) {
     const code = new URL(request.url).pathname.match(/^\/room\/([A-Z0-9]{5})$/)?.[1];
     if (!code) return new Response('Not found', { status: 404 });
-    if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
     return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(request);
   },
 };
@@ -31,7 +30,11 @@ export class RoomObject extends DurableObject {
     return this.ctx.getWebSockets().filter(ws => ws.deserializeAttachment()?.key === key);
   }
 
-  async fetch() {
+  async fetch(request) {
+    // A plain request only asks how many players are here.
+    if (request.headers.get('Upgrade') !== 'websocket') {
+      return Response.json({ here: this.room.players.filter(p => p.online).length }, { headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
+    }
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
     await this.ctx.storage.setAlarm(Date.now() + IDLE_MS);

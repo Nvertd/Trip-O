@@ -1,5 +1,5 @@
 import { links, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { connect, trace, VERSION } from './net.js';
+import { connect, playersHere, trace, VERSION } from './net.js';
 import { t, LANGUAGES, language, setLanguage } from './strings.js';
 import { BACKEND, LOG_REPO, LOG_BRANCH } from './config.js';
 import { cleanName, NAME_MAX, MISS_MS, HIT_MS, MESSAGE_MS, BETWEEN_MS } from './room.js';
@@ -149,7 +149,8 @@ function showCard(c, n) { // n = 0 turns it face down
   }
 }
 // A border that drains away while revealed cards wait to go back or be collected.
-function countdown(c, ms) {
+// While it is held, the whole border stays and does not drain yet.
+function countdown(c, ms, held = false) {
   if (!ms) { c.ring?.remove(); c.ring = null; }
   else if (!c.ring) {
     c.ring = el('span.countdown', { ariaHidden: 'true' });
@@ -157,6 +158,7 @@ function countdown(c, ms) {
     c.ring.style.setProperty('--ms', ms + 'ms');
     c.append(c.ring);
   }
+  c.ring?.classList.toggle('held', held);
   c.classList.toggle('timed', !!ms);
 }
 const faceUp = n => { const c = makeCard(); showCard(c, n); return c; };
@@ -359,10 +361,19 @@ function onMessage(msg) {
   if (msg.t === 'state') {
     if (!state) { history.replaceState(null, '', '#' + code); store.set('room' + mySlot, code); store.set('last' + mySlot, code); if (msg.debug) net.send({ t: 'note', text: device() }); }
     state = msg;
+    store.set('lastAt' + mySlot, Date.now());
   }
   if (state) render();
 }
+// The way back to a room lasts this long after leaving it.
+const BACK_MS = 10 * 60 * 1000;
+addEventListener('pagehide', () => { if (state) store.set('lastAt' + mySlot, Date.now()); });
+const alone = () => !state.players.some(p => p.online && p.id !== state.you);
 function quit(error) {
+  if (state) {
+    store.set('lastAt' + mySlot, Date.now());
+    if (alone()) store.set('last' + mySlot, ''); // nobody is left to go back to
+  }
   net?.close();
   net = state = table = null;
   avatars = {};
@@ -376,7 +387,7 @@ function endGame() {
     el('button.btn.primary', { onclick: () => { close(); net?.send({ t: 'lobby' }); } }, t('endGame')), el('button.btn', { onclick: close }, t('keepPlaying'))));
 }
 function leave() {
-  dialog(el('h2', {}, t('leaveSure')), el('p', {}, t(BACKEND === 'peer' && state.host === state.you ? 'leaveHost' : 'leaveGuest')), close => el('.row', {},
+  dialog(el('h2', {}, t('leaveSure')), el('p', {}, t(BACKEND === 'peer' && state.host === state.you ? 'leaveHost' : alone() ? 'leaveLast' : 'leaveGuest')), close => el('.row', {},
     el('button.btn.primary.first', { onclick: close }, t('stay')), el('button.btn.danger', { onclick: () => { close(); quit(); } }, t('leave'))))
     .querySelector('.first').focus({ preventScroll: true }); // Enter stays
 }
@@ -437,8 +448,30 @@ function qr() {
 const screen = node => { table = null; sticky(null); $app.replaceChildren(node); };
 
 // ---- Home ------------------------------------------------------------------
+// Takes the button away once its time is up or everyone has left the room.
+function watchBack(button, room, until, gone) {
+  let empty = 0;
+  const check = async () => {
+    if (!button.isConnected) return;
+    const here = Date.now() < until && !document.hidden ? await playersHere(room) : null; // null: could not tell
+    if (!button.isConnected) return;
+    empty = here === 0 ? empty + 1 : 0;
+    // Asked twice, because players who only lost their connection are back within seconds.
+    if (Date.now() >= until || empty > 1) {
+      if (store.get('last' + mySlot) === room) store.set('last' + mySlot, '');
+      button.remove();
+      return gone();
+    }
+    setTimeout(check, Math.min(empty ? 3000 : 5000, Math.max(0, until - Date.now())));
+  };
+  check();
+}
 function home(error) {
-  const invited = codeFromLink(), last = store.get('last' + mySlot);
+  const invited = codeFromLink(), until = Number(store.get('lastAt' + mySlot)) + BACK_MS;
+  if (Date.now() >= until) store.set('last' + mySlot, '');
+  const last = store.get('last' + mySlot);
+  const back = last && last !== invited && el('button.btn.primary', { onclick: () => enter(last, false) }, t('backTo', { code: last }));
+  const create = el('button.btn' + (back ? '' : '.primary'), { onclick: () => enter(newCode(), true, wantDebug) }, t('createRoom'));
   const err = el('p.error', { role: 'alert', hidden: !error }, error || '');
   const draft = { ...me, changed: () => saveMe(draft) };
   const field = el('input.field', { maxLength: 5, placeholder: t('roomCode'), ariaLabel: t('roomCode'), autocomplete: 'off', spellcheck: false });
@@ -453,12 +486,13 @@ function home(error) {
     el('.brand', {}, el('.fan', { ariaHidden: 'true' }, [2, 5, 9].map(faceUp)), el('h1', {}, 'Trip-O'), credit('tribute'), el('p', {}, t('tagline'))),
     el('.setup', {}, profileFields(draft), err,
     el('.actions', {},
-      last && last !== invited && el('button.btn.primary', { onclick: () => enter(last, false) }, t('backTo', { code: last })),
+      back,
       invited
         ? el('button.btn.primary', { onclick: () => enter(invited, false) }, t('joinRoom', { code: invited }))
-        : [el('button.btn' + (last ? '' : '.primary'), { onclick: () => enter(newCode(), true, wantDebug) }, t('createRoom')), debugSetting(),
+        : [create, debugSetting(),
            el('form.joinrow', { onsubmit: join }, field, el('button.btn', {}, t('join')))],
       el('button.btn', { onclick: howTo }, t('howTo'))), el('small.muted.build', {}, `build ${BUILD}`)))));
+  if (back) watchBack(back, last, until, () => create.classList.add('primary'));
 }
 
 // ---- Lobby -----------------------------------------------------------------
@@ -570,7 +604,7 @@ function buildTable(g) {
   return T;
 }
 
-const GOT_MS = 4000; // how long a card from your partner stays marked, for you only
+const FLY_MS = 1300; // swapped cards crossing the table
 function updateHand(S, s, can, wait, swap, T) {
   // Collected cards always leave from the ends that were showing.
   if (s.count < S.cards.length && S.cards.length - s.count === S.lo + S.hi) {
@@ -593,7 +627,8 @@ function updateHand(S, s, can, wait, swap, T) {
     const fromEnd = i - (s.count - S.hi), out = i < S.lo || fromEnd >= 0;
     showCard(c, s.hand ? s.hand[i] : i < S.lo ? s.low[i] : fromEnd >= 0 ? s.high[fromEnd] : 0);
     c.classList.toggle('out', out);
-    countdown(c, (out && wait) || (S.mine && T.got && i === s.hand.indexOf(T.got) && GOT_MS));
+    const got = S.mine && T.got && i === s.hand.indexOf(T.got);
+    countdown(c, (out && wait) || (got && FLY_MS), got && T.held);
     // The lowest and highest cards still hidden can be picked, in any hand.
     const low = i === S.lo, high = i === s.count - S.hi - 1, pick = !!(can && (low || high));
     c.classList.toggle('pick', pick);
@@ -693,7 +728,7 @@ function flySwap(T, g, team) {
       { transform: at(from[0] + dx / 2 - dy / far * bow, from[1] + dy / 2 + dx / far * bow, 180, 1.15), opacity: 1, offset: .52 },
       { transform: at(...to, 360, 1), opacity: 1, offset: .88 },
       { transform: at(...to, 360, .6), opacity: 0 },
-    ], { duration: 1300, easing: 'ease-in-out', fill: 'both' }).finished.finally(() => card.remove());
+    ], { duration: FLY_MS, easing: 'ease-in-out', fill: 'both' }).finished.finally(() => card.remove());
   }
 }
 function swapStatus(g, sw, choice) {
@@ -747,6 +782,8 @@ function drawTable() {
     T.swapNo = g.swapNo;
     // Team by team, in order: each message appears together with that team's cards.
     const got = T.inSwap && g.got;
+    T.got = got; // marked right away, and the border drains while the cards fly
+    T.held = true;
     const play = () => { for (const { team, ok } of g.results) {
       if (!ok && team === ownTeam && waited) continue; // you have been reading this one all along
       const mine = ok && got && team === ownTeam;
@@ -754,9 +791,9 @@ function drawTable() {
         if (table !== T || !ok) return;
         flySwap(T, g, team);
         if (!mine) return;
-        T.got = got;
+        T.held = false;
         drawTable();
-        setTimeout(() => { T.got = null; if (table === T) drawTable(); }, GOT_MS);
+        setTimeout(() => { T.got = null; if (table === T) drawTable(); }, FLY_MS);
       }, BETWEEN_MS - 300);
     } };
     setTimeout(play, waited ? 350 : 0); // after the lasting message has slid away

@@ -165,7 +165,7 @@ const saveMe = d => { me.name = d.name.trim(); me.avatar = d.avatar; for (const 
 const profile = () => ({ name: me.name, avatar: me.avatar });
 
 function dialog(...kids) {
-  const d = el('dialog', { onclose: () => d.remove(), onclick: e => e.target === d && d.close() }, el('div', {}, kids.map(k => typeof k === 'function' ? k(() => d.close()) : k)));
+  const d = el('dialog', { onclose: () => d.remove(), onclick: e => { if (e.target === d) d.close(); } }, el('div', {}, kids.map(k => typeof k === 'function' ? k(() => d.close()) : k)));
   document.body.append(d);
   d.showModal();
   return d;
@@ -237,9 +237,27 @@ const reportText = () => [
 async function copyReport() {
   try { await navigator.clipboard.writeText(reportText()); toast(t('reportCopied')); } catch { prompt(t('copyReport'), reportText()); }
 }
+// Opens a new GitHub issue with the report filled in. The link is built when it is
+// pressed, so it always holds the latest lines.
+function issueUrl() {
+  const role = !state ? 'joining' : state.you === state.host ? 'host' : 'player';
+  const title = `Connection report: ${role}, room ${code}${state ? '' : `, stuck after step ${trace.stage} of 4`}`;
+  const all = reportText().split('\n'), head = all.slice(0, 6);
+  let log = all.slice(6);
+  const build = () => `https://github.com/${LOG_REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent('```\n' + [...head, ...log].join('\n') + '\n```\n')}`;
+  while (build().length > 7500 && log.length > 1) log = ['(older lines left out)', ...log.slice(log[0].startsWith('(older') ? 2 : 1)]; // GitHub refuses longer addresses
+  return build();
+}
+const sendButton = cls => {
+  const a = el('a.btn' + cls, { href: '#', target: '_blank', rel: 'noopener' }, t('sendReport'));
+  const fresh = () => { a.href = issueUrl(); };
+  a.addEventListener('click', fresh);
+  a.addEventListener('auxclick', fresh);
+  return a;
+};
 function connInfo() {
-  dialog(el('h2', {}, t('connInfo')), el('p', {}, t('connIntro')), el('pre.log', { tabIndex: 0 }, reportText()), el('p.muted', {}, t('reportNote')),
-    close => el('.row', {}, el('button.btn.primary', { onclick: copyReport }, t('copyReport')), el('button.btn', { onclick: close }, t('close'))));
+  dialog(el('h2', {}, t('connInfo')), el('p', {}, t('connIntro')), el('pre.log', { tabIndex: 0 }, reportText()), el('p.muted', {}, t('reportNote') + ' ' + t('sendNote')),
+    close => el('.row', {}, sendButton('.primary'), el('button.btn', { onclick: copyReport }, t('copyReport')), el('button.btn', { onclick: close }, t('close'))));
 }
 function connecting(create) {
   const direct = BACKEND !== 'cloudflare', began = Date.now();
@@ -248,9 +266,11 @@ function connecting(create) {
   const why = el('p.why', { role: 'status', hidden: true }), tries = el('p.muted', { hidden: true });
   const log = el('pre.log', { tabIndex: 0 });
   const more = el('details', { hidden: true }, el('summary', {}, t('details')), log);
-  const copy = el('button.btn', { onclick: copyReport, hidden: true }, t('copyReport'));
+  const copy = el('button.btn', { onclick: copyReport, hidden: true }, t('copyReport')), send = sendButton('.primary');
+  const sendNote = el('small.muted', {}, t('sendNote'));
+  send.hidden = sendNote.hidden = true;
   screen(el('.home', {}, el('div.homebox', {}, el('h2', {}, t('connecting')), el('ol.steps', {}, steps), why, tries, more,
-    el('.row', {}, copy, el('button.btn', { onclick: () => quit() }, t('cancel'))), el('small.muted', {}, `v${VERSION}`))));
+    el('.row', {}, send, copy, el('button.btn', { onclick: () => quit() }, t('cancel'))), sendNote, el('small.muted', {}, `v${VERSION}`))));
   let best = 0; // the furthest any attempt got says most about the cause
   const paint = () => {
     if (!log.isConnected) { clearInterval(tick); trace.onChange = null; return; }
@@ -258,7 +278,7 @@ function connecting(create) {
     const done = direct ? trace.stage : trace.stage >= 3 ? trace.stage - 2 : 0;
     steps.forEach((s, i) => { s.className = i < done ? 'done' : i === done ? 'now' : ''; });
     const slow = Date.now() - began > 8000 || trace.tries > 1;
-    for (const e of [why, more, copy, tries]) e.hidden = !slow;
+    for (const e of [why, more, copy, send, sendNote, tries]) e.hidden = !slow;
     if (!slow) return;
     why.textContent = t('slow') + ' ' + t(direct ? 'why' + Math.min(best, 3) : best < 3 ? 'whyServer' : 'why3');
     tries.textContent = t('attempt', { n: Math.max(1, trace.tries) });

@@ -35,7 +35,7 @@ const STRINGS = {
     why2: 'The host answered, but your two networks block a direct connection. Switch between Wi-Fi and mobile data, or try a hotspot. The host can try this too.',
     why3: 'You reached the host, but the room didn\u2019t reply. You should both reload the page.',
     whyServer: 'Your browser can\u2019t reach the game server. Check your connection, or try another network.',
-    details: 'Connection details', copyReport: 'Copy report', reportCopied: 'Report copied', reportNote: 'No names or network addresses are included.',
+    details: 'Connection details', copyReport: 'Copy report', sendReport: 'Send to GitHub', sendNote: 'Sending opens GitHub with the report filled in. You need a GitHub account, and the report will be public.', reportCopied: 'Report copied', reportNote: 'No names or network addresses are included.',
     connInfo: 'Connection info', connIntro: 'What this browser saw when players joined. If someone is stuck, copy this and their report.',
     leaveSure: 'Leave this game?', leaveHost: 'You are hosting, so leaving ends the room for everyone.', leaveGuest: 'You can come back with the same link.', stay: 'Stay',
     err_missing: 'There is no open room with that code. Check it with your host.', err_playing: 'That room is in the middle of a game. Ask the host to return to the room, then join.',

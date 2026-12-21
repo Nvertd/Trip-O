@@ -163,7 +163,7 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 
 /* ---- Table ---- */
 .game { height: 100dvh; min-height: 600px; display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: minmax(0, 1fr); overflow: hidden; }
-.top { display: flex; align-items: center; gap: 6px 18px; padding: 10px 20px; }
+.top { position: relative; display: flex; align-items: center; gap: 6px 18px; padding: 10px 20px; }
 .self { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; margin-right: auto; }
 .self .avatar { --s: 44px; }
 .selfbtn { display: flex; align-items: center; gap: 10px; padding: 5px; min-width: 0; }
@@ -239,10 +239,15 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .badge { flex: none; width: 20px; height: 20px; border-radius: 6px; background: var(--t); color: #1e1f22; font-weight: 800; font-size: .75rem; line-height: 20px; text-align: center; }
 .pfp { position: relative; display: block; flex: none; }
 .pfp .badge { position: absolute; right: -7px; bottom: -4px; box-shadow: 0 0 0 2px var(--bg); }
-.board { position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%); width: min(340px, 90%); display: grid; gap: 6px; }
-.boardrow { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 6px 12px; border-radius: 10px; background: var(--surface); }
-.boardrow.own { box-shadow: inset 0 0 0 1.5px var(--muted); }
-.boardrow .names { flex: 1; min-width: 0; font-weight: 600; font-size: .9375rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board { position: absolute; left: 24px; top: 100%; z-index: 2; display: grid; gap: 5px; max-width: 250px; }
+.boardrow { display: flex; align-items: center; gap: 8px; min-height: 22px; color: var(--muted); font-size: .875rem; }
+.boardrow .names { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.boardrow.own { color: var(--ink); }
+.boardrow.own .names { font-weight: 800; }
+.board .badge { width: 18px; height: 18px; line-height: 18px; font-size: .6875rem; border-radius: 5px; }
+.choices { display: inline-flex; gap: 8px; margin-left: 10px; }
+.status .choices .btn { margin: 0; }
+.leaveteam { margin-left: auto; min-height: 32px; font-size: .9375rem; color: var(--muted); }
 .mine .hand .card.chosen { transform: translateY(-14px); }
 .mine .hand .card.chosen .face { box-shadow: inset 0 0 0 3px var(--c); }
 .tip { color: var(--muted); border: 1.5px dashed var(--line); border-radius: 10px; padding: 10px 14px; font-size: .9375rem; }
@@ -254,7 +259,7 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .teams { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
 .teams.of3 { grid-template-columns: repeat(3, 1fr); }
 .teambox { display: grid; align-content: start; gap: 8px; background: var(--surface); border-radius: 12px; padding: 12px; min-width: 0; }
-.teamname { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.teamname { display: flex; align-items: center; gap: 8px; min-height: 32px; font-weight: 700; }
 .member { display: flex; align-items: center; gap: 8px; min-height: 40px; min-width: 0; font-weight: 600; font-size: .9375rem; }
 .member .avatar { --s: 28px; }
 .member span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -277,6 +282,8 @@ dialog .pairs { display: grid; gap: 8px; }
   /* Rows never shrink below their content, so nothing overlaps. Very short screens scroll. */
   .game { height: auto; min-height: 100dvh; grid-template-rows: auto minmax(min-content, 1fr) auto; overflow: visible; overflow-x: clip; }
   .top { padding: 4px 8px; gap: 0; }
+  .top:has(.board) { flex-wrap: wrap; } /* the score takes the line below */
+  .top:has(.board) .self { flex: 0 1 auto; max-width: calc(100% - 150px); }
   .self { gap: 8px; }
   .self .avatar { --s: 34px; }
   .selfbtn { gap: 8px; }
@@ -288,7 +295,8 @@ dialog .pairs { display: grid; gap: 8px; }
   .break { flex-basis: 100%; order: 8; }
   .pfp .badge { right: -10px; bottom: -4px; width: 16px; height: 16px; line-height: 16px; font-size: .625rem; border-radius: 5px; }
   .self .pfp { margin-right: 6px; }
-  .board { position: static; transform: none; order: 9; width: min(320px, 92%); }
+  .board { position: static; flex: 0 0 100%; max-width: 100%; padding: 4px 8px 8px; gap: 3px; }
+  .choices { display: flex; justify-content: center; margin: 4px 0; }
   .teams.of3 { grid-template-columns: 1fr; }
   .teams.of3 .teambox { grid-template-columns: 1fr 1fr; }
   .teams.of3 .teamname { grid-column: 1 / -1; }

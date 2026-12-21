@@ -25,6 +25,7 @@ export class Room {
     this.first = data?.first ?? null;
     this.coop = data?.coop ?? false;
     this.teams = data?.teams ?? {}; // player id -> team number
+    this.locked = data?.locked ?? false; // the host drew the teams at random, so they stay
     this.debug = data?.debug ?? false;
     this.lines = data?.lines ?? [];
     this.began = data?.began ?? Date.now();
@@ -32,8 +33,8 @@ export class Room {
   }
 
   toJSON() {
-    const { players, game, nextId, first, coop, teams, debug, lines, began } = this;
-    return { players, game, nextId, first, coop, teams, debug, lines, began };
+    const { players, game, nextId, first, coop, teams, locked, debug, lines, began } = this;
+    return { players, game, nextId, first, coop, teams, locked, debug, lines, began };
   }
 
   // Debug mode only. Players appear as p1, p2... and never by name.
@@ -92,6 +93,19 @@ export class Room {
     return this.teamCount > 0 && Array.from({ length: this.teamCount }, (_, i) => this.members(i).length).every(n => n === 2);
   }
 
+  // Someone who reloads or drops out keeps their team. Places are only cleared
+  // when they stop making sense for the players who are here.
+  tidyTeams() {
+    if (this.game) return;
+    for (const id of Object.keys(this.teams)) if (!this.players.some(p => p.id === id)) delete this.teams[id];
+    if (!this.teamCount) return;
+    const away = this.players.some(p => !p.online && this.teams[p.id] !== undefined);
+    if (this.locked && !this.teamsReady && !away) this.locked = false; // the group has changed
+    if (this.locked) return;
+    for (const p of this.players) if (p.online && this.teams[p.id] >= this.teamCount) delete this.teams[p.id];
+    for (let i = 0; i < this.teamCount; i++) for (const p of this.members(i).slice(2)) delete this.teams[p.id];
+  }
+
   message(key, msg) {
     const p = this.players.find(x => x.key === key);
     if (!p || !msg) return;
@@ -134,15 +148,25 @@ export class Room {
       case 'mode':
         if (!isHost || g || !this.teamCount) return;
         this.coop = msg.coop === true;
+        if (this.locked) { // switching modes lets everyone choose again
+          this.locked = false;
+          this.teams = {};
+        }
         break;
       case 'team':
-        if (g || !this.coop || !Number.isInteger(msg.team) || msg.team < 0 || msg.team >= this.teamCount) return;
+        if (g || !this.coop || this.locked) return;
+        if (msg.team === null) {
+          delete this.teams[p.id];
+          break;
+        }
+        if (!Number.isInteger(msg.team) || msg.team < 0 || msg.team >= this.teamCount) return;
         if (this.members(msg.team).filter(x => x !== p).length >= 2) return;
         this.teams[p.id] = msg.team;
         break;
       case 'shuffle':
         if (!isHost || g || !this.coop || !this.teamCount) return;
         this.teams = {};
+        this.locked = true;
         shuffle(this.players.filter(x => x.online)).forEach((x, i) => { this.teams[x.id] = Math.floor(i / 2); });
         break;
       case 'swap':
@@ -203,14 +227,12 @@ export class Room {
   }
 
   push() {
-    if (!this.game) for (const id of Object.keys(this.teams)) { // forget places that no longer exist
-      if (!this.players.find(p => p.id === id)?.online || (this.teamCount && this.teams[id] >= this.teamCount)) delete this.teams[id];
-    }
+    this.tidyTeams();
     this.save(this.toJSON());
     for (const p of this.players) {
       if (!p.online) continue;
       this.send(p.key, {
-        t: 'state', you: p.id, debug: this.debug, coop: this.coop, teams: this.teams, host: this.host?.id,
+        t: 'state', you: p.id, debug: this.debug, coop: this.coop, teams: this.teams, locked: this.locked, host: this.host?.id,
         players: this.players.map(({ id, name, online }) => ({ id, name, online })),
         game: this.game && viewFor(this.game, p.id),
       });

@@ -210,3 +210,40 @@ test('a winning set ends the game at once, any other set waits', () => {
   }
   assert.equal(winsNow({ phase: 'turn' }), false);
 });
+
+test('co-op teams: leaving, reloading and random draws', () => {
+  const room = new Room({ send() {}, save: d => JSON.stringify(d), later: () => () => {} });
+  const key = i => 'secret-key-number-' + i, say = (i, m) => room.message(key(i), m), back = i => room.join(key(i), { name: 'P' + i });
+  for (let i = 0; i < 4; i++) room.join(key(i), { name: 'P' + i, create: i === 0 });
+  say(0, { t: 'mode', coop: true });
+  say(1, { t: 'team', team: 0 });
+  say(1, { t: 'team', team: null });
+  assert.equal(room.teams.p2, undefined, 'can leave a chosen team');
+  say(1, { t: 'team', team: 1 });
+  room.offline(key(1));
+  back(1);
+  assert.equal(room.teams.p2, 1, 'reloading keeps the team');
+
+  say(0, { t: 'shuffle' });
+  const drawn = { ...room.teams };
+  assert.ok(room.locked && room.teamsReady);
+  say(2, { t: 'team', team: null });
+  say(2, { t: 'team', team: 1 - drawn.p3 });
+  assert.deepEqual(room.teams, drawn, 'no leaving or switching a random team');
+  room.offline(key(2));
+  say(3, { t: 'team', team: null });
+  back(2);
+  assert.deepEqual(room.teams, drawn, 'nor by reloading');
+  assert.ok(room.locked);
+  const again = new Room({ send() {}, save() {}, later: () => () => {} }, JSON.parse(JSON.stringify(room.toJSON())));
+  assert.deepEqual([again.teams, again.locked], [drawn, true], 'survives a server restart');
+
+  room.offline(key(3)); // leaves for good, and someone new takes the place
+  room.join(key(7), { name: 'New' });
+  say(0, { t: 'kick', id: 'p4' });
+  assert.equal(room.locked, false, 'a changed group may choose again');
+  say(0, { t: 'shuffle' });
+  say(0, { t: 'mode', coop: false });
+  say(0, { t: 'mode', coop: true });
+  assert.deepEqual([room.locked, room.teams], [false, {}], 'switching modes starts over');
+});

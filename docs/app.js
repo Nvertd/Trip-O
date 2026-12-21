@@ -412,13 +412,15 @@ function modePicker(host, online) {
   const at = i => state.players.filter(p => p.online && state.teams[p.id] === i);
   box.append(el('.teams.of' + online / 2, {}, Array.from({ length: online / 2 }, (_, i) => {
     const inIt = at(i), mine = state.teams[state.you] === i;
-    return el('.teambox', {}, el('.teamname', {}, badge(i), t('team', { a: TEAMS[i] })),
+    return el('.teambox', {}, el('.teamname', {}, badge(i), t('team', { a: TEAMS[i] }),
+        mine && !state.locked && el('button.link.leaveteam', { onclick: () => net.send({ t: 'team', team: null }) }, t('leaveTeam'))),
       inIt.map(p => el('.member', {}, paintAvatar(el('.avatar'), p.name, avatars[p.id], seedOf(p.id)), el('span', {}, p.name))),
-      Array.from({ length: 2 - inIt.length }, (_, k) => k === 0 && !mine
+      Array.from({ length: 2 - inIt.length }, (_, k) => k === 0 && !mine && !state.locked
         ? el('button.btn.slot', { onclick: () => net.send({ t: 'team', team: i }) }, t('joinTeam')) : el('.slot.open', {}, t('openSeat'))));
   })));
   if (host) box.append(el('button.btn', { onclick: () => net.send({ t: 'shuffle' }) }, t('randomTeams')));
-  else if (state.teams[state.you] === undefined) box.append(el('p.muted', {}, t('pickTeam')));
+  if (state.locked) box.append(el('p.muted', {}, t('teamsSet')));
+  else if (!host && state.teams[state.you] === undefined) box.append(el('p.muted', {}, t('pickTeam')));
   return box;
 }
 
@@ -460,8 +462,8 @@ function buildTable(g) {
     return c;
   });
   T.middle.append(...T.cards);
-  T.board = g.coop ? el('.board') : null; // co-op has no middle cards, so the score goes there
-  T.root = el('.table.n' + n, {}, el('.break'), T.board ?? T.middle);
+  T.board = g.coop ? el('.board') : null; // the score of each team, under your own name
+  T.root = el('.table.n' + n + (g.coop ? '.coop' : ''), {}, el('.break'), g.coop ? null : T.middle);
 
   g.seats.forEach((s, i) => {
     const mine = s.id === state.you, k = (i - mineAt + n) % n;
@@ -477,7 +479,7 @@ function buildTable(g) {
       // Clockwise around the middle, starting from you at the bottom.
       const a = Math.PI / 2 + k * 2 * Math.PI / n;
       S.root.style.setProperty('--x', `calc(50% + ${Math.cos(a).toFixed(4)} * (50% - 150px))`);
-      S.root.style.setProperty('--y', `calc(50% + ${(Math.sin(a) * (n === 6 && k % 3 ? 1.25 : 1)).toFixed(4)} * (50% - 84px))`);
+      S.root.style.setProperty('--y', `calc(50% + ${(Math.sin(a) * (n === 6 && k % 3 ? 1.25 : 1)).toFixed(4)} * (50% - 84px) + ${g.coop && n === 6 && k % 3 ? 40 : 0}px)`);
       S.root.style.order = k;
       T.root.append(S.root);
     }
@@ -486,14 +488,13 @@ function buildTable(g) {
 
   T.view = el('.game', {},
     el('header.top', {}, T.self, T.debug = el('span'),
-      tool(BOOK, t('rulesShort'), howTo), tool(EXIT, t('leave'), leave)),
+      tool(BOOK, t('rulesShort'), howTo), tool(EXIT, t('leave'), leave), themeButton(), T.board),
     T.root, T.mine);
-  T.root.previousSibling.append(themeButton());
   screen(T.view);
   return T;
 }
 
-function updateHand(S, s, can, wait, swap) {
+function updateHand(S, s, can, wait, swap, T) {
   // Collected cards always leave from the ends that were showing.
   if (s.count < S.cards.length && S.cards.length - s.count === S.lo + S.hi) {
     const out = [...S.cards.splice(0, S.lo), ...S.cards.splice(S.cards.length - S.hi, S.hi)];
@@ -523,9 +524,9 @@ function updateHand(S, s, can, wait, swap) {
     if (S.mine && swap) { // passing a card to your partner: any card will do
       const open = swap.mine === 'wait';
       c.classList.toggle('pick', open);
-      c.classList.toggle('chosen', swap.mine === i);
+      c.classList.toggle('chosen', open ? T.choice === i : swap.mine === i);
       c.disabled = !open;
-      c.onclick = open ? () => net.send({ t: 'swap', i }) : null;
+      c.onclick = open ? () => { T.choice = i; drawTable(); } : null; // sent only once confirmed
     } else c.classList.remove('chosen');
     if (S.mine || out) return;
     c.back.dataset.sign = !pick ? '' : low && high ? '\u00b1' : low ? '\u2212' : '+';
@@ -543,9 +544,12 @@ function drawBoard(T, g) {
   }));
 }
 const side = (g, group) => group.map(s => el('.person', {}, el('span.pfp', {}, paintAvatar(el('.avatar'), nameOf(s.id), avatars[s.id], seedOf(s.id)), g.coop && badge(s.team)), el('span.pname', {}, nameOf(s.id))));
-function swapStatus(g, sw) {
+function swapStatus(g, sw, choice) {
   const partner = g.seats.find(s => s.id !== state.you && s.team === g.seats.find(x => x.id === state.you).team);
-  if (sw.mine === 'wait') return [t('swapWith', { name: nameOf(partner.id) }), el('button.btn', { onclick: () => net.send({ t: 'swap', i: -1 }) }, t('keep')), el('small', {}, t('swapHint'))];
+  const keep = el('button.btn', { onclick: () => net.send({ t: 'swap', i: -1 }) }, t('keep')), name = nameOf(partner.id);
+  if (sw.mine === 'wait' && choice != null) return [t('give', { n: g.seats.find(s => s.id === state.you).hand[choice], name }),
+    el('span.choices', {}, el('button.btn.primary', { onclick: () => net.send({ t: 'swap', i: choice }) }, t('confirmSwap')), keep), el('small', {}, t('giveHint'))];
+  if (sw.mine === 'wait') return [t('swapWith', { name }), el('span.choices', {}, keep), el('small', {}, t('swapHint'))];
   const gone = sw.waiting.some(id => !state.players.find(p => p.id === id)?.online);
   return [sw.mine === null ? t('swapOthers') : t('swapWait', { names: sw.waiting.map(nameOf).join(', ') }),
     gone && state.you === state.host ? el('button.btn', { onclick: () => net.send({ t: 'skip' }) }, t('skipSwap')) : ''];
@@ -565,6 +569,7 @@ function drawTable() {
     if (T.inSwap) toast(g.got ? t('gotCard', { n: g.got }) : t('noSwap'));
   }
   T.inSwap = !!swapping && swapping.mine !== null;
+  if (swapping?.mine !== 'wait') T.choice = null;
   if (T.board) drawBoard(T, g);
   T.middle.classList.toggle('live', myTurn);
   T.cards.forEach((c, i) => {
@@ -584,12 +589,12 @@ function drawTable() {
     S.root.classList.toggle('away', !p.online);
     const can = myTurn && s.low.length + s.high.length < s.count;
     if (!g.coop && S.sets.childElementCount !== s.sets.length) S.sets.replaceChildren(...s.sets.map(chip));
-    updateHand(S, s, can, wait, swapping);
+    updateHand(S, s, can, wait, swapping, T);
   }
 
   const name = nameOf(g.turn), n = g.shown[0], away = !state.players.find(p => p.id === g.turn)?.online;
   T.status.replaceChildren(...(
-    g.phase === 'over' ? [] : swapping ? swapStatus(g, swapping) : g.phase === 'miss' ? [t('miss')] : g.phase === 'hit' ? [t('hit', { n })]
+    g.phase === 'over' ? [] : swapping ? swapStatus(g, swapping, T.choice) : g.phase === 'miss' ? [t('miss')] : g.phase === 'hit' ? [t('hit', { n })]
     : myTurn ? [n ? t('find', { n }) : t('yourTurn'), el('small', {}, t('pickAny'))]
     : away ? [t('isOffline', { name }), state.you === state.host ? el('button.btn', { onclick: () => net.send({ t: 'skip' }) }, t('skip', { name })) : '']
     : [t('turnOf', { name })]));

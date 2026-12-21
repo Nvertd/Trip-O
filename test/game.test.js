@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { stamped } from '../stamp.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, reveal, settle, pickSwap, viewFor, links, winningSets, DEAL } from '../docs/game.js';
@@ -185,4 +187,8 @@ test('co-op room: only for 4 or 6, two per team, partners opposite, dropouts ski
   assert.equal(room.game, null, 'back to the room when the teams no longer fit');
   say(0, { t: 'start' });
   assert.equal(room.game.coop, false, 'five players play normally');
+});
+
+test('build tag is current (run `npm run stamp` if this fails)', () => {
+  assert.equal(readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8'), stamped());
 });

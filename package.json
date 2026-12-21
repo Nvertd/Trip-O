@@ -4,6 +4,7 @@
   "description": "Online card game for 3 to 6 friends",
   "scripts": {
     "test": "node --test",
+    "stamp": "node stamp.js",
     "dev": "npx wrangler dev",
     "deploy": "npx wrangler deploy"
   },

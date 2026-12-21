@@ -5,6 +5,7 @@ import { BACKEND, LOG_REPO, LOG_BRANCH } from './config.js';
 import { cleanName, NAME_MAX, MISS_MS, HIT_MS } from './room.js';
 import qrcode from './vendor/qrcode.js';
 
+const BUILD = document.querySelector('meta[name=build]')?.content || 'unknown'; // changes with every update
 const $app = document.getElementById('app');
 const store = {
   get(k) { try { return localStorage.getItem('trip-o:' + k) ?? ''; } catch { return ''; } },
@@ -232,7 +233,7 @@ async function enter(room, create, debug) {
 const inApp = () => (navigator.userAgent.match(/\b(Line|FBAN|FBAV|Instagram|MicroMessenger|Discord|Telegram)\b/i) ?? [])[1] ?? (/; wv\)/.test(navigator.userAgent) ? 'app webview' : 'none');
 const reportText = () => [
   `Trip-O connection report`,
-  `version ${VERSION}, ${BACKEND}, ${new Date().toISOString()}`,
+  `version ${VERSION}, build ${BUILD}, ${BACKEND}, ${new Date().toISOString()}`,
   `room ${code}, ${state ? 'joined' : 'not joined, reached step ' + trace.stage + ' of 4'}, attempts ${trace.tries}`,
   `online ${navigator.onLine}, network ${navigator.connection?.type ?? navigator.connection?.effectiveType ?? 'unknown'}, in-app browser ${inApp()}, WebRTC ${'RTCPeerConnection' in window}`,
   navigator.userAgent, '', ...trace.lines].join('\n');
@@ -272,7 +273,7 @@ function connecting(create) {
   const sendNote = el('small.muted', {}, t('sendNote'));
   send.hidden = sendNote.hidden = true;
   screen(el('.home', {}, el('div.homebox', {}, el('h2', {}, t('connecting')), el('ol.steps', {}, steps), why, tries, more,
-    el('.row', {}, send, copy, el('button.btn', { onclick: () => quit() }, t('cancel'))), sendNote, el('small.muted', {}, `v${VERSION}`))));
+    el('.row', {}, send, copy, el('button.btn', { onclick: () => quit() }, t('cancel'))), sendNote, el('small.muted', {}, `v${VERSION} \u00b7 ${BUILD}`))));
   let best = 0; // the furthest any attempt got says most about the cause
   const paint = () => {
     if (!log.isConnected) { clearInterval(tick); trace.onChange = null; return; }
@@ -393,7 +394,7 @@ function home(error) {
         ? el('button.btn.primary', { onclick: () => enter(invited, false) }, t('joinRoom', { code: invited }))
         : [el('button.btn.primary', { onclick: () => enter(newCode(), true, wantDebug) }, t('createRoom')), debugSetting(),
            el('form.joinrow', { onsubmit: join }, field, el('button.btn', {}, t('join')))],
-      el('button.link', { onclick: howTo }, t('howTo'))))));
+      el('button.link', { onclick: howTo }, t('howTo'))), el('small.muted.build', {}, `build ${BUILD}`))));
 }
 
 // ---- Lobby -----------------------------------------------------------------

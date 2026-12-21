@@ -72,6 +72,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .joinrow .field::placeholder { text-transform: none; letter-spacing: 0; }
 .credit { color: var(--muted); font-size: .9375rem; }
 .credit a { color: var(--ink); font-weight: 700; text-underline-offset: 3px; }
+.build { text-align: center; }
 .error { color: var(--error); font-weight: 600; }
 .lobby .homebox { width: min(100%, 460px); }
 .roster { list-style: none; padding: 0; display: grid; }

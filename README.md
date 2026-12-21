@@ -75,4 +75,7 @@ The target repository is set in `docs/config.js`.
 | `docs/strings.js` | All text, ready for more languages |
 | `worker/index.js` | Cloudflare wrapper around `room.js` |
 
+After changing anything in `docs/`, run `npm run stamp` so browsers load the new files
+straight away. The build tag it sets is shown at the bottom of the home screen.
+
 Tests: `npm test`. PeerJS, qrcode-generator (MIT, Kazuhiko Arase) and the Red Hat Display font are bundled in `docs/vendor` with their licenses.

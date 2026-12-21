@@ -72,4 +72,4 @@ The target repository is set in `docs/config.js`.
 | `docs/strings.js` | All text, ready for more languages |
 | `worker/index.js` | Cloudflare wrapper around `room.js` |
 
-Tests: `npm test`. PeerJS and the Red Hat Display font are bundled in `docs/vendor` with their licenses.
+Tests: `npm test`. PeerJS, qrcode-generator (MIT, Kazuhiko Arase) and the Red Hat Display font are bundled in `docs/vendor` with their licenses.

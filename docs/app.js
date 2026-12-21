@@ -2,6 +2,8 @@ import { links, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { connect } from './net.js';
 import { t } from './strings.js';
 import { BACKEND, LOG_REPO, LOG_BRANCH } from './config.js';
+import { cleanName, NAME_MAX } from './room.js';
+import qrcode from './vendor/qrcode.js';
 
 const $app = document.getElementById('app');
 const store = {
@@ -32,8 +34,6 @@ function toast(text) {
 }
 
 // ---- Cards -----------------------------------------------------------------
-// Color is information: linked numbers always share a family.
-const family = n => (n === 7 ? 'fam-7' : [1, 6, 8].includes(n) ? 'fam-a' : [2, 5, 9, 12].includes(n) ? 'fam-b' : 'fam-c');
 const icon = path => {
   const s = el('span.icon', { ariaHidden: 'true' });
   s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
@@ -41,7 +41,11 @@ const icon = path => {
 };
 // An arrow meeting a line: the bottom or the top of the hand.
 const LOW = '<path d="M12 4v11M7 10.5l5 5 5-5M5 20.5h14"/>', HIGH = '<path d="M12 20V9M7 13.5l5-5 5 5M5 3.5h14"/>';
-const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>', MOON = '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.500 10.500z"/>';
+const PEOPLE = '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2M20 14v2M14 20h2M18 18h2v2"/>', BOOK = '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.300c-.7.4-1 .9-1 1.700M12 17v.01"/>';
+const EXIT = '<path d="M14 4H6v16h8M11 12h10M17.5 8.5 21 12l-3.5 3.5"/>', BUG = '<path d="M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM4 8l4 2M20 8l-4 2M3.5 13H8M16 13h4.500M4 19l4-2M20 19l-4-2"/>';
+// Words on wide screens, icons on phones.
+const tool = (path, label, onclick, cls = '') => el('button.link.tool' + cls, { onclick, title: label, ariaLabel: label }, icon(path), el('span.word', {}, label));
+const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>', MOON = '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.500z"/>';
 
 function themeButton() {
   const root = document.documentElement;
@@ -62,7 +66,7 @@ function themeButton() {
 
 function makeCard(tag = 'div') {
   const face = el('.side.face');
-  const c = el(tag + '.card', {}, el('span.inner', {}, el('span.side.back', {}, el('i'), el('i'), el('i')), face));
+  const c = el(tag + '.card', {}, el('span.inner', {}, el('span.side.back'), face));
   c.face = face;
   return c;
 }
@@ -72,8 +76,7 @@ function showCard(c, n) { // n = 0 turns it face down
   clearTimeout(c.wipe);
   c.classList.toggle('up', !!n);
   if (n) {
-    c.classList.remove('fam-a', 'fam-b', 'fam-c', 'fam-7');
-    c.classList.add(family(n));
+    c.style.setProperty('--c', `var(--n${n})`);
     const l = links(n);
     const foot = el('span.links');
     foot.append(...l.map(m => el('span', {}, String(m))));
@@ -89,7 +92,7 @@ function showCard(c, n) { // n = 0 turns it face down
 const faceUp = n => { const c = makeCard(); showCard(c, n); return c; };
 
 // ---- Profile ---------------------------------------------------------------
-const me = { name: store.get('name'), avatar: store.get('avatar') };
+const me = { name: cleanName(store.get('name')), avatar: store.get('avatar') };
 const HUES = ['#2f59d9', '#a8390f', '#0d7a58', '#7a3fa8', '#8a5a00', '#a32f68'];
 
 function paintAvatar(node, name, src, seed = 0) {
@@ -127,11 +130,21 @@ function profileFields(draft) {
     try { draft.avatar = await shrinkPicture(file.files[0]); paint(); draft.changed?.(); } catch { toast(t('err_picture')); }
     file.value = '';
   } });
-  const name = el('input.field', { value: draft.name, maxLength: 16, placeholder: t('namePlaceholder'), autocomplete: 'nickname', oninput: () => { draft.name = name.value; paint(); draft.changed?.(); } });
+  const name = el('input.field', { value: draft.name, placeholder: t('namePlaceholder'), autocomplete: 'nickname', oninput: e => !e.isComposing && tidy(), oncompositionend: () => tidy() });
+  name.setAttribute('aria-describedby', 'name-rule');
+  const tidy = () => { // wait for Chinese and Japanese input to finish composing
+    const ok = cleanName(name.value);
+    rule.classList.toggle('hit', ok !== name.value);
+    if (ok !== name.value) name.value = ok;
+    draft.name = ok;
+    paint();
+    draft.changed?.();
+  };
+  const rule = el('small', { id: 'name-rule' }, t('nameRule', { n: NAME_MAX }));
   paint();
   return el('div', {}, el('.me', {},
     el('button.pic', { type: 'button', ariaLabel: t('changePicture'), title: t('changePicture'), onclick: () => file.click() }, av),
-    el('label', {}, t('yourName'), name), file), clear);
+    el('label', {}, t('yourName'), name, rule), file), clear);
 }
 const saveMe = d => { me.name = d.name.trim(); me.avatar = d.avatar; for (const s of ['', mySlot]) { store.set('name' + s, me.name); store.set('avatar' + s, me.avatar); } };
 const profile = () => ({ name: me.name, avatar: me.avatar });
@@ -258,8 +271,23 @@ function showLog(lines) {
       el('button.btn', { onclick: close }, t('close'))));
 }
 const debugTools = () => !state.debug ? null : state.you === state.host
-  ? el('button.link.debugtag', { onclick: () => net.send({ t: 'log' }) }, t('getLog'))
+  ? tool(BUG, t('getLog'), () => net.send({ t: 'log' }), '.debugtag')
   : el('span.debugtag', { title: t('debugInfo') }, t('debugOn'));
+
+// Always dark on white with a quiet border, so any phone camera can read it.
+function qr() {
+  const q = qrcode(0, 'M');
+  q.addData(location.href);
+  q.make();
+  const n = q.getModuleCount();
+  let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + 4} ${y + 4}h1v1h-1z`;
+  const box = el('.qr', { role: 'img', ariaLabel: t('qrLabel', { code }) });
+  box.innerHTML = `<svg viewBox="0 0 ${n + 8} ${n + 8}" shape-rendering="crispEdges"><path d="${d}"/></svg>`;
+  return box;
+}
+const invite = () => dialog(el('h2', {}, t('scan', { code })), qr(), close => el('.row', {},
+  el('button.btn.primary', { onclick: copyLink }, t('copyLink')), el('button.btn', { onclick: close }, t('close'))));
 
 const screen = node => { table = null; $app.replaceChildren(node); };
 
@@ -299,7 +327,7 @@ function lobby() {
     p.id === state.you ? el('button.link', { onclick: editProfile }, t('profile')) : host && el('button.link', { onclick: () => net.send({ t: 'kick', id: p.id }) }, t('remove'))));
   while (rows.length < MIN_PLAYERS) rows.push(el('li.empty', {}, el('.avatar'), el('span.who', {}, t('openSeat'))));
   screen(el('.home.lobby', {}, el('.corner', {}, themeButton()), el('div.homebox', {},
-    el('h1', {}, code),
+    el('.share', {}, qr(), el('div', {}, el('h1', {}, code), el('p.muted', {}, t('scanShort')))),
     el('.row', {}, el('button.btn', { onclick: copyLink }, t('copyLink')), el('button.link', { onclick: howTo }, t('howTo')), el('button.link', { onclick: leave }, t('leave')), debugTools()),
     el('ul.roster', {}, rows),
     host && el('button.btn.primary', { disabled: online < MIN_PLAYERS, onclick: () => net.send({ t: 'start' }) }, t('start')),
@@ -331,19 +359,16 @@ function buildTable(g) {
       S.low = el('button.ask', { onclick: () => S.ask('low') }, icon(LOW));
       S.high = el('button.ask', { onclick: () => S.ask('high') }, icon(HIGH));
     }
-    const id = el(mine ? 'button.id' : '.id', mine ? { onclick: editProfile, title: t('profile') } : {}, S.avatar, S.name, mine ? null : S.sets);
-    const phone = matchMedia('(max-width: 860px)').matches;
-    const plate = el('.plate', {}, S.low ?? '', id, S.high ?? '', mine && !phone ? S.sets : null);
     if (mine) {
       T.status = el('.status', { role: 'status' });
-      S.root = el('.mine', {}, T.status, plate, phone ? S.sets : null, S.hand);
-      T.mine = S.root;
+      T.mine = el('.mine', {}, T.status, S.hand);
+      S.root = T.self = el('.self', {}, el('button.selfbtn', { onclick: editProfile, title: t('profile') }, S.avatar, S.name), S.sets);
     } else {
-      S.root = el('.seat', {}, plate, S.hand);
+      S.root = el('.seat', {}, el('.plate', {}, S.low, S.avatar, S.high), el('.line', {}, S.name, S.sets), S.hand);
       // Clockwise around the middle, starting from you at the bottom.
       const a = Math.PI / 2 + k * 2 * Math.PI / n;
       S.root.style.setProperty('--x', `calc(50% + ${Math.cos(a).toFixed(4)} * (50% - 150px))`);
-      S.root.style.setProperty('--y', `calc(50% + ${Math.sin(a).toFixed(4)} * (50% - 78px))`);
+      S.root.style.setProperty('--y', `calc(50% + ${(Math.sin(a) * (n === 6 && k % 3 ? 1.25 : 1)).toFixed(4)} * (50% - 78px))`);
       S.root.style.order = k;
       T.root.append(S.root);
     }
@@ -351,8 +376,8 @@ function buildTable(g) {
   });
 
   T.view = el('.game', {},
-    el('header.top', {}, el('strong', {}, t('room', { code })), T.debug = el('span'), el('button.link', { onclick: copyLink }, t('invite')),
-      el('button.link', { onclick: howTo }, t('rulesShort')), el('button.link', { onclick: leave }, t('leave'))),
+    el('header.top', {}, T.self, el('span.roomcode', {}, t('room', { code })), T.debug = el('span'),
+      tool(PEOPLE, t('invite'), invite), tool(BOOK, t('rulesShort'), howTo), tool(EXIT, t('leave'), leave)),
     T.root, T.mine);
   T.root.previousSibling.append(themeButton());
   screen(T.view);
@@ -412,7 +437,7 @@ function drawTable() {
       b.disabled = !can;
       b.title = b.ariaLabel = t(key, { name: p.name });
     }
-    if (S.sets.childElementCount !== s.sets.length) S.sets.replaceChildren(...s.sets.map(n => el('span.' + family(n), {}, String(n))));
+    if (S.sets.childElementCount !== s.sets.length) S.sets.replaceChildren(...s.sets.map(n => { const c = el('span', {}, String(n)); c.style.setProperty('--c', `var(--n${n})`); return c; }));
     updateHand(S, s, can);
   }
 
@@ -445,7 +470,7 @@ function render() {
 
 // Reloading mid-game drops you straight back into your seat.
 keyReady.then(() => {
-  if (store.get('name' + mySlot)) Object.assign(me, { name: store.get('name' + mySlot), avatar: store.get('avatar' + mySlot) });
+  if (store.get('name' + mySlot)) Object.assign(me, { name: cleanName(store.get('name' + mySlot)), avatar: store.get('avatar' + mySlot) });
   const link = codeFromLink();
   if (link && store.get('room' + mySlot) === link) enter(link, false);
   else home();

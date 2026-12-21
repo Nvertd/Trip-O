@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, reveal, settle, viewFor, links, winningSets, DEAL } from '../docs/game.js';
-import { Room } from '../docs/room.js';
+import { Room, cleanName } from '../docs/room.js';
 
 const rnd = n => Math.floor(Math.random() * n);
 
@@ -95,4 +95,11 @@ test('debug log: off by default, host only, no names or keys', () => {
     assert.match(text, /mid1=\d+/);
     assert.doesNotMatch(text, /Secretname|secret-key/);
   }
+});
+
+test('names: letters and digits of any language, 12 at most', () => {
+  assert.equal(cleanName('  Ro<b>s_a 1! '), 'Robsa1');
+  assert.equal(cleanName('小明 ゆき🎲'), '小明ゆき');
+  assert.equal(cleanName('abcdefghijklmnop'), 'abcdefghijkl');
+  assert.equal(cleanName('!!!'), '');
 });

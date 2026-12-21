@@ -5,7 +5,10 @@ import { newGame, reveal, settle, viewFor, MIN_PLAYERS, MAX_PLAYERS } from './ga
 export const MISS_MS = 2400; // how long a mismatch stays visible
 export const HIT_MS = 1700;
 
-const cleanName = s => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, 16) : '') || 'Player';
+export const NAME_MAX = 12;
+// Letters and digits of any language, so 小明 and ゆき work too.
+export const cleanName = s =>
+  (typeof s === 'string' ? [...s.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]/gu, '')].slice(0, NAME_MAX).join('') : '');
 const cleanAvatar = s =>
   typeof s === 'string' && s.length < 40000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : '';
 
@@ -59,7 +62,7 @@ export class Room {
   }
 
   setProfile(p, msg) {
-    p.name = cleanName(msg.name);
+    p.name = cleanName(msg.name) || 'Player';
     p.avatar = cleanAvatar(msg.avatar);
   }
 

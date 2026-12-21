@@ -1,6 +1,6 @@
 // The referee: one Room per game code. It runs unchanged in the host's browser
 // ('peer') or inside a Durable Object ('cloudflare').
-import { newGame, reveal, settle, viewFor, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { newGame, reveal, settle, viewFor, pickSwap, shuffle, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 
 export const MISS_MS = 2400; // how long a mismatch stays visible
 export const HIT_MS = 1700;
@@ -23,6 +23,8 @@ export class Room {
     this.game = data?.game ?? null;
     this.nextId = data?.nextId ?? 1;
     this.first = data?.first ?? null;
+    this.coop = data?.coop ?? false;
+    this.teams = data?.teams ?? {}; // player id -> team number
     this.debug = data?.debug ?? false;
     this.lines = data?.lines ?? [];
     this.began = data?.began ?? Date.now();
@@ -30,8 +32,8 @@ export class Room {
   }
 
   toJSON() {
-    const { players, game, nextId, first, debug, lines, began } = this;
-    return { players, game, nextId, first, debug, lines, began };
+    const { players, game, nextId, first, coop, teams, debug, lines, began } = this;
+    return { players, game, nextId, first, coop, teams, debug, lines, began };
   }
 
   // Debug mode only. Players appear as p1, p2... and never by name.
@@ -78,6 +80,18 @@ export class Room {
     return this.players.find(p => p.online);
   }
 
+  // Co-op needs pairs: 2 teams for 4 players, 3 teams for 6, otherwise none.
+  get teamCount() {
+    const n = this.players.filter(p => p.online).length;
+    return n === 4 || n === 6 ? n / 2 : 0;
+  }
+  members(team) {
+    return this.players.filter(p => p.online && this.teams[p.id] === team);
+  }
+  get teamsReady() {
+    return this.teamCount > 0 && Array.from({ length: this.teamCount }, (_, i) => this.members(i).length).every(n => n === 2);
+  }
+
   message(key, msg) {
     const p = this.players.find(x => x.key === key);
     if (!p || !msg) return;
@@ -98,21 +112,55 @@ export class Room {
         if (!isHost || (g && g.phase !== 'over')) return;
         const here = this.players.filter(x => x.online);
         if (here.length < MIN_PLAYERS) return;
+        const coop = this.coop && this.teamCount > 0;
+        if (coop ? !this.teamsReady : g?.coop) { // the group changed since the last co-op game
+          if (!g) return;
+          this.game = null;
+          break;
+        }
         this.players = here;
+        // Partners sit across from each other: A B A B, or A B C A B C.
+        const pairs = coop && Array.from({ length: this.teamCount }, (_, i) => this.members(i));
+        const seated = coop ? [...pairs.map(p => p[0]), ...pairs.map(p => p[1])] : here;
         // Random first player, then whoever sits after the last starter.
-        const last = here.findIndex(x => x.id === this.first);
+        const last = seated.findIndex(x => x.id === this.first);
         const start = last < 0 ? crypto.getRandomValues(new Uint8Array(1))[0] % here.length : (last + 1) % here.length;
-        this.first = here[start].id;
-        this.game = newGame(here.map(x => x.id), start);
-        this.log(`deal ${here.map(x => x.id).join(' ')} first=${this.first}`);
+        this.first = seated[start].id;
+        this.game = newGame(seated.map(x => x.id), start, coop ? seated.map(x => this.teams[x.id]) : null);
+        this.log(`deal ${coop ? 'co-op ' : ''}${seated.map(x => x.id).join(' ')} first=${this.first}`);
         break;
       }
+      case 'mode':
+        if (!isHost || g || !this.teamCount) return;
+        this.coop = msg.coop === true;
+        break;
+      case 'team':
+        if (g || !this.coop || !Number.isInteger(msg.team) || msg.team < 0 || msg.team >= this.teamCount) return;
+        if (this.members(msg.team).filter(x => x !== p).length >= 2) return;
+        this.teams[p.id] = msg.team;
+        break;
+      case 'shuffle':
+        if (!isHost || g || !this.coop || !this.teamCount) return;
+        this.teams = {};
+        shuffle(this.players.filter(x => x.online)).forEach((x, i) => { this.teams[x.id] = Math.floor(i / 2); });
+        break;
+      case 'swap':
+        if (!g || !pickSwap(g, p.id, msg.i)) return;
+        this.log(`${p.id} ${msg.i < 0 ? 'keeps cards' : 'offers a card'}`);
+        break;
       case 'lobby':
         if (!isHost || g?.phase !== 'over') return;
         this.game = null;
         break;
-      case 'skip': { // the current player has dropped out
-        if (!isHost || g?.phase !== 'turn') return;
+      case 'skip': { // someone the game is waiting for has dropped out
+        if (!isHost) return;
+        if (g?.phase === 'swap') {
+          const gone = Object.keys(g.swap).filter(id => g.swap[id] === 'wait' && !this.players.find(x => x.id === id)?.online);
+          if (!gone.length) return;
+          for (const id of gone) pickSwap(g, id, -1);
+          break;
+        }
+        if (g?.phase !== 'turn') return;
         if (this.players.find(x => x.id === g.seats[g.turn].id)?.online) return;
         this.log('skip ' + g.seats[g.turn].id);
         settle(g);
@@ -150,11 +198,14 @@ export class Room {
   }
 
   push() {
+    if (!this.game) for (const id of Object.keys(this.teams)) { // forget places that no longer exist
+      if (!this.players.find(p => p.id === id)?.online || (this.teamCount && this.teams[id] >= this.teamCount)) delete this.teams[id];
+    }
     this.save(this.toJSON());
     for (const p of this.players) {
       if (!p.online) continue;
       this.send(p.key, {
-        t: 'state', you: p.id, debug: this.debug, host: this.host?.id,
+        t: 'state', you: p.id, debug: this.debug, coop: this.coop, teams: this.teams, host: this.host?.id,
         players: this.players.map(({ id, name, online }) => ({ id, name, online })),
         game: this.game && viewFor(this.game, p.id),
       });

@@ -7,7 +7,7 @@ export const MAX_PLAYERS = 6;
 export const links = n =>
   Array.from({ length: 12 }, (_, i) => i + 1).filter(m => m + n === 7 || Math.abs(m - n) === 7);
 
-function shuffle(a) {
+export function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32 * (i + 1));
     [a[i], a[j]] = [a[j], a[i]];
@@ -15,15 +15,51 @@ function shuffle(a) {
   return a;
 }
 
-export function newGame(ids, first = 0) {
+// teams: one team number per player, or null when everyone plays alone.
+export function newGame(ids, first = 0, teams = null) {
   const deck = shuffle(Array.from({ length: 36 }, (_, i) => (i % 12) + 1));
-  const size = DEAL[ids.length];
+  const size = teams ? 36 / ids.length : DEAL[ids.length]; // co-op deals every card
   // lo / hi: how many cards are currently face up at each end of the sorted hand.
-  const seats = ids.map(id => ({
-    id, hand: deck.splice(0, size).sort((a, b) => a - b), lo: 0, hi: 0, sets: [],
+  const seats = ids.map((id, i) => ({
+    id, team: teams ? teams[i] : null, got: null, hand: deck.splice(0, size).sort((a, b) => a - b), lo: 0, hi: 0, sets: [],
   }));
-  return { seats, middle: deck, up: [], turn: first, shown: [], phase: 'turn', winner: null, winSets: null };
+  const g = { seats, middle: deck, up: [], turn: first, shown: [], phase: 'turn', winner: null, winSets: null, coop: !!teams, swap: null, swapNo: 0 };
+  if (teams) openSwap(g, null);
+  return g;
 }
+
+// Co-op: partners may each pass one card, before play and whenever another team
+// collects a set. swap maps a player to 'wait', a card position, or -1 for no.
+const partnerOf = (g, s) => g.seats.find(x => x !== s && x.team === s.team);
+function openSwap(g, exceptTeam) {
+  g.swap = {};
+  for (const s of g.seats) {
+    s.got = null;
+    if (s.team !== exceptTeam && s.hand.length && partnerOf(g, s).hand.length) g.swap[s.id] = 'wait';
+  }
+  if (Object.keys(g.swap).length) g.phase = 'swap';
+  else g.swap = null;
+}
+export function pickSwap(g, id, i) {
+  if (g.phase !== 'swap' || g.swap[id] !== 'wait') return false;
+  const own = g.seats.find(s => s.id === id);
+  if (!Number.isInteger(i) || i < -1 || i >= own.hand.length) return false;
+  g.swap[id] = i;
+  if (Object.values(g.swap).includes('wait')) return true;
+  for (const s of g.seats) {
+    const p = partnerOf(g, s), a = g.swap[s.id], b = g.swap[p.id];
+    if (g.seats.indexOf(s) > g.seats.indexOf(p) || !(a >= 0 && b >= 0)) continue; // both must agree
+    [s.hand[a], p.hand[b]] = [p.hand[b], s.hand[a]];
+    s.got = s.hand[a];
+    p.got = p.hand[b];
+  }
+  for (const s of g.seats) s.hand.sort((x, y) => x - y);
+  g.swap = null;
+  g.swapNo++;
+  g.phase = 'turn';
+  return true;
+}
+const setsOf = (g, s) => (g.coop ? g.seats.filter(x => x.team === s.team).flatMap(x => x.sets) : s.sets);
 
 // Returns true if the move was legal and has been applied.
 export function reveal(g, playerId, move) {
@@ -65,7 +101,7 @@ export function settle(g) {
   for (const s of g.seats) s.lo = s.hi = 0;
   g.up = [];
   g.shown = [];
-  const won = hit && winningSets(g.seats[g.turn].sets);
+  const by = g.seats[g.turn], won = hit && winningSets(setsOf(g, by));
   if (won) {
     g.phase = 'over';
     g.winner = g.seats[g.turn].id;
@@ -73,6 +109,7 @@ export function settle(g) {
   } else {
     g.phase = 'turn';
     g.turn = (g.turn + 1) % g.seats.length;
+    if (hit && g.coop) openSwap(g, by.team);
   }
 }
 
@@ -80,9 +117,11 @@ export function settle(g) {
 export function viewFor(g, id) {
   return {
     phase: g.phase, turn: g.seats[g.turn].id, winner: g.winner, winSets: g.winSets, shown: g.shown,
+    coop: g.coop, swapNo: g.swapNo, got: g.seats.find(s => s.id === id)?.got ?? null,
+    swap: g.swap && { mine: g.swap[id] ?? null, waiting: Object.keys(g.swap).filter(k => g.swap[k] === 'wait') },
     middle: g.middle.map((n, i) => (n == null ? null : g.up.includes(i) ? n : 0)), // 0 = face down
     seats: g.seats.map(s => ({
-      id: s.id, sets: s.sets, count: s.hand.length,
+      id: s.id, team: s.team, sets: s.sets, count: s.hand.length,
       low: s.hand.slice(0, s.lo), high: s.hand.slice(s.hand.length - s.hi),
       hand: s.id === id ? s.hand : undefined,
     })),

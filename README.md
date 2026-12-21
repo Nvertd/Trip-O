@@ -19,6 +19,9 @@ Kaya Miyano or Cocktail Games. If you enjoy it, please buy the original.
 
 ## About this version
 
+With exactly 4 or 6 players, the host can also choose **Co-op**: teams of two that share
+their sets and can secretly swap a card with their partner.
+
 There is no build step. The page in `docs/` is served as it is.
 
 ## Try it on your computer

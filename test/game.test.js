@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, reveal, settle, viewFor, links, winningSets, DEAL } from '../docs/game.js';
+import { newGame, reveal, settle, pickSwap, viewFor, links, winningSets, DEAL } from '../docs/game.js';
 import { Room, cleanName } from '../docs/room.js';
 
 const rnd = n => Math.floor(Math.random() * n);
@@ -102,4 +102,87 @@ test('names: letters and digits of any language, 12 at most', () => {
   assert.equal(cleanName('小明 ゆき🎲'), '小明ゆき');
   assert.equal(cleanName('abcdefghijklmnop'), 'abcdefghijkl');
   assert.equal(cleanName('!!!'), '');
+});
+
+test('co-op: every card dealt, secret swaps, shared sets, always finishes', () => {
+  for (let r = 0; r < 300; r++) {
+    const n = r % 2 ? 6 : 4, ids = Array.from({ length: n }, (_, i) => 'p' + i), teams = ids.map((_, i) => i % (n / 2));
+    const g = newGame(ids, rnd(n), teams);
+    assert.equal(g.middle.length, 0);
+    assert.ok(g.seats.every(s => s.hand.length === 36 / n));
+    assert.equal(g.phase, 'swap');
+    let guard = 0;
+    while (g.phase !== 'over') {
+      assert.ok(++guard < 200000);
+      if (g.phase === 'swap') {
+        const before = g.seats.map(s => [...s.hand]), picks = {};
+        assert.equal(reveal(g, g.seats[g.turn].id, { t: 'ask', id: ids[0], end: 'low' }), false, 'no moves during a swap');
+        for (const id of Object.keys(g.swap)) {
+          const v = viewFor(g, id);
+          assert.ok(!('p' in v.swap) && v.seats.every(s => s.id === id || s.hand === undefined));
+          const s = g.seats.find(x => x.id === id);
+          assert.equal(pickSwap(g, id, s.hand.length), false);
+          picks[id] = Math.random() < .3 ? -1 : rnd(s.hand.length);
+          assert.ok(pickSwap(g, id, picks[id]));
+        }
+        assert.equal(g.phase, 'turn');
+        g.seats.forEach((s, i) => {
+          const j = g.seats.findIndex((x, k) => k !== i && x.team === s.team), p = g.seats[j];
+          const done = picks[s.id] >= 0 && picks[p.id] >= 0;
+          const want = [...before[i]];
+          if (done) want[picks[s.id]] = before[j][picks[p.id]];
+          assert.deepEqual(s.hand, want.sort((a, b) => a - b));
+          assert.equal(s.got, done ? before[j][picks[p.id]] : null);
+        });
+        continue;
+      }
+      const me = g.seats[g.turn].id, opts = [];
+      g.seats.forEach(s => { if (s.lo + s.hi < s.hand.length)
+        opts.push([{ t: 'ask', id: s.id, end: 'low' }, s.hand[s.lo]], [{ t: 'ask', id: s.id, end: 'high' }, s.hand.at(-1 - s.hi)]); });
+      const good = opts.filter(o => o[1] === g.shown[0]), team = g.seats[g.turn].team;
+      assert.ok(reveal(g, me, (good.length && Math.random() < .8 ? good[0] : opts[rnd(opts.length)])[0]));
+      const hit = g.phase === 'hit';
+      if (g.phase !== 'turn') settle(g);
+      if (hit && g.phase === 'swap') assert.ok(Object.keys(g.swap).every(id => g.seats.find(s => s.id === id).team !== team), 'scoring team does not swap');
+      assert.equal(g.seats.reduce((a, s) => a + s.hand.length + 3 * s.sets.length, 0), 36);
+    }
+    const w = g.seats.find(s => s.id === g.winner);
+    assert.ok(winningSets(g.seats.filter(s => s.team === w.team).flatMap(s => s.sets)));
+  }
+});
+
+test('co-op room: only for 4 or 6, two per team, partners opposite, dropouts skippable', () => {
+  const room = new Room({ send() {}, save: d => JSON.stringify(d), later: () => () => {} });
+  const key = i => 'secret-key-number-' + i, say = (i, m) => room.message(key(i), m);
+  for (let i = 0; i < 3; i++) room.join(key(i), { name: 'P' + i, create: i === 0 });
+  say(0, { t: 'mode', coop: true });
+  assert.equal(room.coop, false, 'not with 3');
+  room.join(key(3), { name: 'P3' });
+  say(1, { t: 'mode', coop: true });
+  assert.equal(room.coop, false, 'host only');
+  say(0, { t: 'mode', coop: true });
+  say(0, { t: 'team', team: 0 }); say(1, { t: 'team', team: 0 }); say(2, { t: 'team', team: 0 });
+  assert.equal(room.teams.p3, undefined, 'team is full');
+  say(0, { t: 'start' });
+  assert.equal(room.game, null, 'everyone needs a team');
+  say(2, { t: 'team', team: 1 }); say(3, { t: 'team', team: 1 });
+  room.join(key(4), { name: 'P4' });
+  say(0, { t: 'team', team: 1 });
+  assert.equal(room.teams.p1, 0, 'no teams with 5');
+  room.join(key(5), { name: 'P5' });
+  say(0, { t: 'shuffle' });
+  assert.deepEqual([0, 1, 2].map(x => room.members(x).length), [2, 2, 2]);
+  say(0, { t: 'start' });
+  const s = room.game.seats;
+  assert.ok([0, 1, 2].every(i => s[i].team === s[i + 3].team));
+  for (let i = 0; i < 5; i++) say(i, { t: 'swap', i: 0 });
+  room.offline(key(5));
+  assert.equal(room.game.phase, 'swap');
+  say(0, { t: 'skip' });
+  assert.equal(room.game.phase, 'turn');
+  room.game.phase = 'over';
+  say(0, { t: 'start' });
+  assert.equal(room.game, null, 'back to the room when the teams no longer fit');
+  say(0, { t: 'start' });
+  assert.equal(room.game.coop, false, 'five players play normally');
 });

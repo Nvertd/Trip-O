@@ -12,6 +12,7 @@ const STRINGS = {
     mode: 'Game mode', normal: 'Normal', coop: 'Co-op', coopTip: 'Co-op needs 4 or 6 players',
     team: 'Team {a}', joinTeam: 'Join', leaveTeam: 'Leave', teamsSet: 'The host drew these teams at random.', randomTeams: 'Random teams', needTeams: 'Everyone needs a team before you can start.', pickTeam: 'Choose a team, or let the host shuffle.',
     swapWith: 'Swap a card with {name}?', swapHint: 'Pick one to pass in secret. It only happens if you both agree.', keep: 'Keep my cards', give: 'Give your {n} to {name}?', giveHint: 'Pick another card to change your mind.', confirmSwap: 'Confirm',
+    swapResults: 'Swap results', editProfile: 'Edit your profile', removePlayer: 'Remove {name}',
     swapWait: 'Waiting for {names}', swapOthers: 'Other teams are swapping cards', skipSwap: 'Continue without them',
     teamSwapped: 'Team {a} swapped cards', gotCard: 'Team {a} swapped: you got a {n}', cardCount: '{name}: {n} cards',
     noSwap: 'Team {a} didn\u2019t swap', noSwapKept: 'No swap: {name} kept their cards', noSwapAway: 'No swap: {name} is offline', teamWins: 'Team {a} wins', noSets: 'No sets', yourTeamWins: 'Your team wins', yourTeam: 'your team',

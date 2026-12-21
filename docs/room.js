@@ -1,9 +1,12 @@
 // The referee: one Room per game code. It runs unchanged in the host's browser
 // ('peer') or inside a Durable Object ('cloudflare').
-import { newGame, reveal, settle, viewFor, pickSwap, shuffle, winsNow, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { newGame, reveal, settle, viewFor, pickSwap, resume, shuffle, winsNow, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 
 export const MISS_MS = 2400; // how long a mismatch stays visible
 export const HIT_MS = 1700;
+export const MESSAGE_MS = 2400; // one swap result on screen
+export const BETWEEN_MS = 900; // and the pause before the next
+const resultsMs = n => n * MESSAGE_MS + (n - 1) * BETWEEN_MS + 400;
 
 export const NAME_MAX = 12;
 // Letters and digits of any language, so 小明 and ゆき work too.
@@ -171,6 +174,7 @@ export class Room {
         break;
       case 'swap':
         if (!g || !pickSwap(g, p.id, msg.i)) return;
+        this.schedule();
         this.log(`${p.id} ${msg.i < 0 ? 'keeps cards' : 'offers a card'}`);
         break;
       case 'lobby':
@@ -186,6 +190,7 @@ export class Room {
           const gone = Object.keys(g.swap).filter(id => g.swap[id] === 'wait' && !this.players.find(x => x.id === id)?.online);
           if (!gone.length) return;
           for (const id of gone) pickSwap(g, id, -1, 'away');
+          this.schedule();
           break;
         }
         if (g?.phase !== 'turn') return;
@@ -222,6 +227,13 @@ export class Room {
   schedule() {
     this.cancel?.();
     const phase = this.game?.phase;
+    if (phase === 'results') {
+      this.cancel = this.later(() => {
+        resume(this.game);
+        this.push();
+      }, resultsMs(this.game.results.length));
+      return;
+    }
     if (phase !== 'miss' && phase !== 'hit') return;
     this.cancel = this.later(() => {
       this.finish();

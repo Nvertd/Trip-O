@@ -2,7 +2,7 @@ import { links, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { connect, trace, VERSION } from './net.js';
 import { t } from './strings.js';
 import { BACKEND, LOG_REPO, LOG_BRANCH } from './config.js';
-import { cleanName, NAME_MAX, MISS_MS, HIT_MS } from './room.js';
+import { cleanName, NAME_MAX, MISS_MS, HIT_MS, MESSAGE_MS, BETWEEN_MS } from './room.js';
 import qrcode from './vendor/qrcode.js';
 
 const BUILD = document.querySelector('meta[name=build]')?.content || 'unknown'; // changes with every update
@@ -56,7 +56,7 @@ function nextToast() {
   setTimeout(() => {
     e.classList.remove('show');
     setTimeout(() => { toasts.shift(); nextToast(); }, 300 + toasts[0].gap);
-  }, 2400);
+  }, MESSAGE_MS);
 }
 
 // ---- Cards -----------------------------------------------------------------
@@ -70,6 +70,7 @@ const COPY = '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H
 const SIGNAL = '<path d="M2.5 9a14 14 0 0 1 19 0M6 12.8a9 9 0 0 1 12 0M9.3 16.4a4.2 4.2 0 0 1 5.4 0M12 20v.01"/>';
 const CROSS = '<path d="M6 6l12 12M18 6L6 18"/>';
 const STOP = '<circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx=".5"/>';
+const PEN = '<path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/>', CROWN = '<path d="M4 18h16M4.5 14.5 3 6.5l5 3.5 4-6 4 6 5-3.5-1.5 8z"/>';
 const EXIT = '<path d="M14 4H6v16h8M11 12h10M17.5 8.5 21 12l-3.5 3.5"/>', BUG = '<path d="M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM4 8l4 2M20 8l-4 2M3.5 13H8M16 13h4.5M4 19l4-2M20 19l-4-2"/>';
 // Words on wide screens, icons on phones.
 const tool = (path, label, onclick, cls = '') => el('button.link.tool' + cls, { onclick, title: label, ariaLabel: label }, icon(path), el('span.word', {}, label));
@@ -447,7 +448,7 @@ function modePicker(host, online) {
   const at = i => state.players.filter(p => p.online && state.teams[p.id] === i);
   box.append(el('.teams.of' + online / 2, {}, Array.from({ length: online / 2 }, (_, i) => {
     const inIt = at(i), mine = state.teams[state.you] === i;
-    return el('.teambox.team' + i, {}, el('.teamname', {}, badge(i), t('team', { a: TEAMS[i] }),
+    return el('.teambox.team' + i, {}, el('.teamname', {}, badge(i), el('span.teamword', {}, t('team', { a: TEAMS[i] })),
         mine && !state.locked && el('button.link.leaveteam', { onclick: () => net.send({ t: 'team', team: null }) }, t('leaveTeam'))),
       inIt.map(p => el('.member', {}, paintAvatar(el('.avatar'), p.name, avatars[p.id], seedOf(p.id)), el('span', {}, p.name))),
       Array.from({ length: 2 - inIt.length }, (_, k) => k === 0 && !mine && !state.locked
@@ -461,21 +462,26 @@ function modePicker(host, online) {
 
 function lobby() {
   const host = state.you === state.host, online = state.players.filter(p => p.online).length;
-  const rows = state.players.map(p => el('li', {},
-    paintAvatar(el('.avatar'), p.name, avatars[p.id], seedOf(p.id)), el('span.who' + (state.coop && state.teams[p.id] !== undefined && (online === 4 || online === 6) ? '.team' + state.teams[p.id] : ''), {}, p.name),
-    el('span.muted', {}, !p.online ? t('offline') : p.id === state.host ? t('host') : p.id === state.you ? t('you') : ''),
-    p.id === state.you ? el('button.link', { onclick: editProfile }, t('profile')) : host && el('button.link', { onclick: () => net.send({ t: 'kick', id: p.id }) }, t('remove'))));
+  const inTeam = p => state.coop && (online === 4 || online === 6) && state.teams[p.id] !== undefined ? '.team' + state.teams[p.id] : '';
+  const act = (path, label, onclick) => el('button.act', { type: 'button', title: label, ariaLabel: label, onclick }, icon(path));
+  const rows = state.players.map(p => el('li' + (p.online ? '' : '.gone'), {},
+    paintAvatar(el('.avatar'), p.name, avatars[p.id], seedOf(p.id)),
+    el('span.who' + inTeam(p), {}, p.name),
+    p.id === state.host && el('span.crown', { title: t('host'), role: 'img', ariaLabel: t('host') }, icon(CROWN)),
+    !p.online && el('small.muted', {}, t('offline')),
+    p.id === state.you ? act(PEN, t('editProfile'), editProfile)
+      : host && act(CROSS, t('removePlayer', { name: p.name }), () => net.send({ t: 'kick', id: p.id }))));
   while (rows.length < MIN_PLAYERS) rows.push(el('li.empty', {}, el('.avatar'), el('span.who', {}, t('openSeat'))));
   const coop = state.coop && (online === 4 || online === 6);
   const ready = !coop || state.players.every(p => !p.online || state.teams[p.id] !== undefined);
   const exit = el('button.link.iconbtn', { type: 'button', title: t('leave'), ariaLabel: t('leave'), onclick: leave }, icon(EXIT));
-  screen(el('.home.lobby', {}, el('.corner.left', {}, exit), el('.corner', {},
+  screen(el('.home.lobby', {}, el('.corner.left', {}, exit), el('.corner', {}, debugTools(),
+    el('button.link.iconbtn', { type: 'button', title: t('howTo'), ariaLabel: t('howTo'), onclick: howTo }, icon(BOOK)),
     el('button.link.iconbtn', { type: 'button', title: t('connInfo'), ariaLabel: t('connInfo'), onclick: connInfo }, icon(SIGNAL)), themeButton()), el('div.homebox', {},
     el('.share', {},
       el('button.qrbtn', { type: 'button', title: t('copyLink'), ariaLabel: t('copyLink'), onclick: copyLink }, qr(), el('small.muted', {}, t('clickCopy'))),
       el('div', {}, el('.coderow', {}, el('h1', {}, code), el('button.iconbtn', { type: 'button', title: t('copyCode'), ariaLabel: t('copyCode'), onclick: copyCode }, icon(COPY))), el('p.muted', {}, t('scanShort')))),
-    el('.row', {}, el('button.link', { onclick: howTo }, t('howTo')), debugTools()),
-    el('ul.roster', {}, rows),
+    el('ul.roster' + (rows.length > 3 ? '.two' : ''), {}, rows),
     modePicker(host, online),
     host && el('button.btn.primary', { disabled: online < MIN_PLAYERS || !ready, onclick: () => net.send({ t: 'start' }) }, t('start')),
     el('p.muted', {}, online < MIN_PLAYERS ? t('needPlayers') : host && !ready ? t('needTeams') : host ? `${online} / ${MAX_PLAYERS}` : t('waitHost', { name: nameOf(state.host) })))));
@@ -653,7 +659,7 @@ function drawTable() {
         T.got = got;
         drawTable();
         setTimeout(() => { T.got = null; if (table === T) drawTable(); }, GOT_MS);
-      }, 600);
+      }, BETWEEN_MS - 300);
     } };
     setTimeout(play, waited ? 350 : 0); // after the lasting message has slid away
   }
@@ -674,7 +680,7 @@ function drawTable() {
     const S = T.seats.get(s.id), p = state.players.find(x => x.id === s.id);
     paintAvatar(S.avatar, p.name, avatars[s.id], seedOf(s.id));
     S.name.textContent = p.name;
-    S.root.classList.toggle('turn', swapping ? swapping.waiting.includes(s.id) : g.phase !== 'over' && g.turn === s.id);
+    S.root.classList.toggle('turn', swapping ? swapping.waiting.includes(s.id) : g.phase !== 'over' && g.phase !== 'results' && g.turn === s.id);
     S.root.classList.toggle('away', !p.online);
     const can = myTurn && s.low.length + s.high.length < s.count;
     if (!g.coop && S.sets.childElementCount !== s.sets.length) S.sets.replaceChildren(...s.sets.map(chip));
@@ -684,7 +690,7 @@ function drawTable() {
 
   const name = nameOf(g.turn), n = g.shown[0], away = !state.players.find(p => p.id === g.turn)?.online;
   T.status.replaceChildren(...(
-    g.phase === 'over' ? [] : swapping ? swapStatus(g, swapping, T.choice) : g.phase === 'miss' ? [t('miss')] : g.phase === 'hit' ? [t('hit', { n })]
+    g.phase === 'over' ? [] : g.phase === 'results' ? [t('swapResults')] : swapping ? swapStatus(g, swapping, T.choice) : g.phase === 'miss' ? [t('miss')] : g.phase === 'hit' ? [t('hit', { n })]
     : myTurn ? [n ? t('find', { n }) : t('yourTurn'), el('small', {}, t('pickAny'))]
     : away ? [t('isOffline', { name }), state.you === state.host ? el('button.btn', { onclick: () => net.send({ t: 'skip' }) }, t('skip', { name })) : '']
     : [t('turnOf', { name })]));

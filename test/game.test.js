@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { stamped } from '../stamp.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, reveal, settle, winsNow, pickSwap, viewFor, links, winningSets, DEAL } from '../docs/game.js';
+import { newGame, reveal, settle, winsNow, pickSwap, resume, viewFor, links, winningSets, DEAL } from '../docs/game.js';
 import { Room, cleanName } from '../docs/room.js';
 
 const rnd = n => Math.floor(Math.random() * n);
@@ -128,6 +128,9 @@ test('co-op: every card dealt, secret swaps, shared sets, always finishes', () =
           picks[id] = Math.random() < .3 ? -1 : rnd(s.hand.length);
           assert.ok(pickSwap(g, id, picks[id]));
         }
+        assert.equal(g.phase, 'results');
+        assert.equal(reveal(g, g.seats[g.turn].id, { t: 'ask', id: ids[0], end: 'low' }), false, 'play waits for the results');
+        resume(g);
         assert.equal(g.phase, 'turn');
         g.seats.forEach((s, i) => {
           const j = g.seats.findIndex((x, k) => k !== i && x.team === s.team), p = g.seats[j];
@@ -182,7 +185,7 @@ test('co-op room: only for 4 or 6, two per team, partners opposite, dropouts ski
   room.offline(key(5));
   assert.equal(room.game.phase, 'swap');
   say(0, { t: 'skip' });
-  assert.equal(room.game.phase, 'turn');
+  assert.equal(room.game.phase, 'results');
   room.game.phase = 'over';
   say(0, { t: 'start' });
   assert.equal(room.game, null, 'back to the room when the teams no longer fit');
@@ -261,7 +264,7 @@ test('co-op: a refusal frees both partners at once, results wait for every team'
   assert.deepEqual(g.seats.map(s => s.hand), before);
   pickSwap(g, 'd', 1);
   pickSwap(g, 'b', 0);
-  assert.equal(g.phase, 'turn');
+  assert.equal(g.phase, 'results');
   for (const id of ['a', 'b', 'c', 'd']) assert.deepEqual(viewFor(g, id).results, [{ team: 0, ok: false }, { team: 1, ok: true }]);
   assert.deepEqual(g.seats[0].hand, before[0]);
 });
@@ -297,4 +300,25 @@ test('host can end a game at any point, and the others are told', () => {
   room.game.phase = 'over';
   room.message(key(0), { t: 'lobby' });
   assert.equal(notices(1).at(-1).code, 'back');
+});
+
+test('play is held until the last swap result has been shown', () => {
+  const timers = [];
+  const room = new Room({ send() {}, save() {}, later: (fn, ms) => { const x = { fn, ms, on: true }; timers.push(x); return () => { x.on = false; }; } });
+  const key = i => 'secret-key-number-' + i;
+  for (let i = 0; i < 6; i++) room.join(key(i), { name: 'P' + i, create: i === 0 });
+  room.message(key(0), { t: 'mode', coop: true });
+  room.message(key(0), { t: 'shuffle' });
+  room.message(key(0), { t: 'start' });
+  for (let i = 0; i < 6; i++) room.message(key(i), { t: 'swap', i: 0 });
+  const live = timers.filter(x => x.on);
+  assert.equal(room.game.phase, 'results');
+  assert.equal(live.length, 1);
+  assert.equal(live[0].ms, 3 * 2400 + 2 * 900 + 400);
+  const g = room.game, who = room.players.find(p => p.id === g.seats[g.turn].id).key, move = { t: 'ask', id: g.seats[0].id, end: 'low' };
+  room.message(who, move);
+  assert.equal(g.shown.length, 0, 'too early');
+  live[0].fn();
+  room.message(who, move);
+  assert.equal(g.shown.length, 1);
 });

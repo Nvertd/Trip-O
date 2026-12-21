@@ -65,8 +65,11 @@ export function pickSwap(g, id, i, why = 'kept') {
   g.results = teams.map(team => ({ team, ok: g.swapped.includes(team) }));
   g.swap = null;
   g.swapNo++;
-  g.phase = 'turn';
+  g.phase = 'results'; // play waits while the results are shown
   return true;
+}
+export function resume(g) {
+  if (g.phase === 'results') g.phase = 'turn';
 }
 const setsOf = (g, s) => (g.coop ? g.seats.filter(x => x.team === s.team).flatMap(x => x.sets) : s.sets);
 

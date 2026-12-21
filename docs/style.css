@@ -72,7 +72,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .joinrow { display: flex; gap: 8px; }
 .joinrow .field { text-transform: uppercase; letter-spacing: .12em; }
 .joinrow .field::placeholder { text-transform: none; letter-spacing: 0; }
-.credit { color: var(--muted); font-size: .9375rem; }
+.credit { white-space: pre-line; color: var(--muted); font-size: .9375rem; }
 .credit strong { color: var(--ink); }
 .howto { min-height: 36px; margin: 4px 6px 0 0; padding: 0 14px; font-size: .9375rem; }
 .credit a { color: var(--ink); font-weight: 700; text-underline-offset: 3px; }
@@ -233,6 +233,7 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .veil { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px; overflow: auto; background: color-mix(in srgb, var(--bg) 55%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); animation: fade .3s; }
 .veil.seen, .veil.seen .result { animation: none; }
 @keyframes fade { from { opacity: 0; } }
+.ask { position: fixed; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 8; width: min(400px, calc(100vw - 32px)); display: grid; justify-items: center; gap: 14px; padding: 24px; border-radius: 18px; background: var(--surface); text-align: center; box-shadow: 0 0 0 1.5px var(--line), 0 18px 60px #0009; }
 .waiting { display: grid; justify-items: center; }
 .result { background: var(--surface); border-radius: 18px; padding: 28px 32px; display: grid; gap: 18px; justify-items: center; text-align: center; box-shadow: 0 18px 60px #232b4240; animation: rise .35s var(--ease); width: max-content; max-width: calc(100vw - 32px); }
 .result .won { display: flex; align-items: center; justify-content: center; gap: 16px 24px; flex-wrap: wrap; --w: 84px; }

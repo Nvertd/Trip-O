@@ -576,7 +576,7 @@ function updateHand(S, s, can, wait, swap, T) {
     c.disabled = !pick;
     c.onclick = pick ? () => S.ask(low ? 'low' : 'high') : null;
     if (S.mine && swap) { // passing a card to your partner: any card will do
-      const open = swap.mine === 'wait';
+      const open = swap.mine === 'wait' && !swap.paused;
       c.classList.toggle('pick', open);
       c.classList.toggle('chosen', open ? T.choice === i : swap.mine === i);
       c.disabled = !open;
@@ -627,23 +627,42 @@ function swapStatus(g, sw, choice) {
   if (sw.mine === 'wait' && choice != null) return [t('give', { n: g.seats.find(s => s.id === state.you).hand[choice], name }),
     el('span.choices', {}, el('button.btn.primary', { onclick: () => net.send({ t: 'swap', i: choice }) }, t('confirmSwap')), keep), el('small', {}, t('giveHint'))];
   if (sw.mine === 'wait') return [t('swapWith', { name }), el('span.choices', {}, keep), el('small', {}, t('swapHint'))];
-  const gone = sw.waiting.some(id => !state.players.find(p => p.id === id)?.online);
-  return [sw.mine === null ? t('swapOthers') : t('swapWait', { names: sw.waiting.map(nameOf).join(', ') }),
-    gone && state.you === state.host ? el('button.btn', { onclick: () => net.send({ t: 'skip' }) }, t('skipSwap')) : ''];
+  return [sw.mine === null ? t('swapOthers') : t('swapWait', { names: sw.waiting.map(nameOf).join(', ') })];
 }
 
+// The host can end the wait. It cannot be closed: it goes away when everyone is back.
+function askHost(T, missing) {
+  clearTimeout(T.asking);
+  const names = missing.join(', ');
+  if (!names || state.you !== state.host) {
+    T.ask?.remove();
+    T.ask = null;
+    return;
+  }
+  const show = () => {
+    if (table !== T) return;
+    T.ask?.remove();
+    T.ask = el('.ask', { role: 'alertdialog', ariaLabel: t('leftGame', { names }) }, el('h2', {}, t('leftGame', { names })), el('p', {}, t('leftText')),
+      el('button.btn.danger', { onclick: () => net.send({ t: 'lobby' }) }, t('backToRoom')));
+    T.view.append(T.ask);
+  };
+  if (T.ask) show();
+  else T.asking = setTimeout(show, 1500); // a quick reload should not flash it
+}
 function drawTable() {
   const g = state.game, sig = tableSig(g);
   const redeal = table && g.phase !== 'over' && table.over;
   if (!table || table.sig !== sig || redeal) table = buildTable(g);
-  const T = table, myTurn = g.phase === 'turn' && g.turn === state.you;
+  const missing = g.phase === 'over' ? [] : g.seats.filter(s => !state.players.find(p => p.id === s.id)?.online).map(s => nameOf(s.id));
+  const paused = missing.length > 0;
+  const T = table, myTurn = !paused && g.phase === 'turn' && g.turn === state.you;
   const wait = g.phase === 'miss' ? MISS_MS : g.phase === 'hit' ? HIT_MS : 0;
   T.end.hidden = state.you !== state.host || g.phase === 'over';
   T.debug.replaceChildren(debugTools() ?? '');
 
-  const swapping = g.phase === 'swap' ? g.swap : null, ownTeam = g.seats.find(s => s.id === state.you).team;
+  const swapping = g.phase === 'swap' ? { ...g.swap, paused } : null, ownTeam = g.seats.find(s => s.id === state.you).team;
   // Your partner said no: stays until every team is done and the results play.
-  const why = g.news && t(g.news.why === 'away' ? 'noSwapAway' : 'noSwapKept', { name: nameOf(g.news.by) });
+  const why = g.news && t('noSwapKept', { name: nameOf(g.news.by) });
   const no = swapping && g.news ? g.news.at + ':' + g.news.by : null, waited = T.newsNo;
   if (T.newsNo !== no) {
     T.newsNo = no;
@@ -692,14 +711,15 @@ function drawTable() {
     updateHand(S, s, can, wait, swapping, T);
   }
 
-  const name = nameOf(g.turn), n = g.shown[0], away = !state.players.find(p => p.id === g.turn)?.online;
+  const name = nameOf(g.turn), n = g.shown[0];
   T.status.replaceChildren(...(
-    g.phase === 'over' ? [] : g.phase === 'results' ? [t('swapResults')] : swapping ? swapStatus(g, swapping, T.choice) : g.phase === 'miss' ? [t('miss')] : g.phase === 'hit' ? [t('hit', { n })]
+    g.phase === 'over' ? [] : paused ? [t('waitRejoin', { names: missing.join(', ') })] : g.phase === 'results' ? [t('swapResults')] : swapping ? swapStatus(g, swapping, T.choice) : g.phase === 'miss' ? [t('miss')] : g.phase === 'hit' ? [t('hit', { n })]
     : myTurn ? [n ? t('find', { n }) : t('yourTurn'), el('small', {}, t('pickAny'))]
-    : away ? [t('isOffline', { name }), state.you === state.host ? el('button.btn', { onclick: () => net.send({ t: 'skip' }) }, t('skip', { name })) : '']
     : [t('turnOf', { name })]));
 
   T.status.classList.toggle('swapping', !!swapping);
+
+  askHost(T, missing);
 
   T.over = g.phase === 'over';
   const seen = !!T.result; // only the first showing is animated

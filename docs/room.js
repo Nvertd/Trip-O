@@ -97,6 +97,11 @@ export class Room {
     return this.players.find(p => p.online && p.key === this.owner) ?? this.players.find(p => p.online);
   }
 
+  // Someone at the table has left, so nobody can move until they are back.
+  get paused() {
+    return !!this.game && this.game.phase !== 'over' && this.game.seats.some(s => !this.players.find(p => p.id === s.id)?.online);
+  }
+
   // Co-op needs pairs: 2 teams for 4 players, 3 teams for 6, otherwise none.
   get teamCount() {
     const n = this.players.filter(p => p.online).length;
@@ -131,7 +136,7 @@ export class Room {
     switch (msg.t) {
       case 'flip':
       case 'ask':
-        if (!g || !reveal(g, p.id, msg)) return;
+        if (!g || this.paused || !reveal(g, p.id, msg)) return;
         this.log(`${p.id} ${msg.t === 'flip' ? 'mid' + (msg.i + 1) : msg.id + '.' + msg.end}=${g.shown.at(-1)}${g.phase === 'turn' ? '' : ' ' + g.phase}`);
         if (winsNow(g)) this.finish(); // a win needs no countdown
         else this.schedule();
@@ -189,7 +194,7 @@ export class Room {
         shuffle(this.players.filter(x => x.online)).forEach((x, i) => { this.teams[x.id] = Math.floor(i / 2); });
         break;
       case 'swap':
-        if (!g || !pickSwap(g, p.id, msg.i)) return;
+        if (!g || this.paused || !pickSwap(g, p.id, msg.i)) return;
         this.schedule();
         this.log(`${p.id} ${msg.i < 0 ? 'keeps cards' : 'offers a card'}`);
         break;
@@ -200,21 +205,6 @@ export class Room {
         this.schedule(); // drops any countdown still running
         for (const x of this.players) if (x !== p && x.online) this.send(x.key, { t: 'notice', code: g.phase === 'over' ? 'back' : 'ended', name: p.name });
         break;
-      case 'skip': { // someone the game is waiting for has dropped out
-        if (!isHost) return;
-        if (g?.phase === 'swap') {
-          const gone = Object.keys(g.swap).filter(id => g.swap[id] === 'wait' && !this.players.find(x => x.id === id)?.online);
-          if (!gone.length) return;
-          for (const id of gone) pickSwap(g, id, -1, 'away');
-          this.schedule();
-          break;
-        }
-        if (g?.phase !== 'turn') return;
-        if (this.players.find(x => x.id === g.seats[g.turn].id)?.online) return;
-        this.log('skip ' + g.seats[g.turn].id);
-        settle(g);
-        break;
-      }
       case 'kick': {
         const who = this.players.find(x => x.id === msg.id);
         if (!isHost || g || !who || who === p) return;

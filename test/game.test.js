@@ -157,7 +157,7 @@ test('co-op: every card dealt, secret swaps, shared sets, always finishes', () =
   }
 });
 
-test('co-op room: only for 4 or 6, two per team, partners opposite, dropouts skippable', () => {
+test('co-op room: only for 4 or 6, two per team, partners opposite', () => {
   const room = new Room({ send() {}, save: d => JSON.stringify(d), later: () => () => {} });
   const key = i => 'secret-key-number-' + i, say = (i, m) => room.message(key(i), m);
   for (let i = 0; i < 3; i++) room.join(key(i), { name: 'P' + i, create: i === 0 });
@@ -184,8 +184,10 @@ test('co-op room: only for 4 or 6, two per team, partners opposite, dropouts ski
   for (let i = 0; i < 5; i++) say(i, { t: 'swap', i: 0 });
   room.offline(key(5));
   assert.equal(room.game.phase, 'swap');
-  say(0, { t: 'skip' });
+  room.join(key(5), { name: 'P5' });
+  say(5, { t: 'swap', i: -1 });
   assert.equal(room.game.phase, 'results');
+  room.offline(key(5));
   room.game.phase = 'over';
   say(0, { t: 'start' });
   assert.equal(room.game, null, 'back to the room when the teams no longer fit');
@@ -258,7 +260,7 @@ test('co-op: a refusal frees both partners at once, results wait for every team'
   pickSwap(g, 'a', 3);
   pickSwap(g, 'c', -1);
   assert.deepEqual(viewFor(g, 'a').swap, { mine: -1, waiting: ['b', 'd'] }, 'team A is done');
-  assert.deepEqual(viewFor(g, 'a').news, { by: 'c', why: 'kept', at: 0 }, 'the partner is told at once');
+  assert.deepEqual(viewFor(g, 'a').news, { by: 'c', at: 0 }, 'the partner is told at once');
   for (const id of ['b', 'c', 'd']) assert.equal(viewFor(g, id).news, null);
   for (const id of ['a', 'b', 'c', 'd']) assert.deepEqual([viewFor(g, id).results, viewFor(g, id).swapNo], [[], 0], 'no result yet');
   assert.deepEqual(g.seats.map(s => s.hand), before);
@@ -386,4 +388,25 @@ test('host: passes to the longest-standing player, and back to the owner on retu
   room.message(key(1), { t: 'kick', id: room.players.find(p => p.key === key(0)).id });
   room.join(key(0), { name: 'P0' });
   assert.equal(host(), 'P1', 'removing the owner hands the room over');
+});
+
+test('the game pauses while anyone is away and carries on when they are back', () => {
+  const room = new Room({ send() {}, save() {}, later: () => () => {} });
+  const key = i => 'secret-key-number-' + i;
+  for (let i = 0; i < 4; i++) room.join(key(i), { name: 'P' + i, create: i === 0 });
+  room.message(key(0), { t: 'start' });
+  const g = room.game, seat = g.seats[g.turn].id, mover = room.players.find(p => p.id === seat).key, other = room.players.find(p => p.id !== seat && p.key !== key(0)).key;
+  g.middle = [1, 1, 2, 3, 4, 5, 6, 8];
+  room.message(mover, { t: 'flip', i: 0 });
+  room.offline(other);
+  assert.equal(room.paused, true);
+  room.message(mover, { t: 'flip', i: 1 });
+  assert.deepEqual([g.shown, g.turn], [[1], g.seats.findIndex(s => s.id === seat)], 'nothing moves');
+  room.join(other, { name: 'back' });
+  assert.equal(room.paused, false);
+  room.message(mover, { t: 'flip', i: 1 });
+  assert.deepEqual(g.shown, [1, 1], 'the same turn goes on');
+  room.offline(other);
+  room.message(key(0), { t: 'lobby' });
+  assert.equal(room.game, null, 'the host can stop waiting');
 });

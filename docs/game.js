@@ -40,15 +40,14 @@ function openSwap(g, exceptTeam) {
   if (Object.keys(g.swap).length) g.phase = 'swap';
   else g.swap = null;
 }
-// why: 'kept' when a player says no, 'away' when the host moves on without them.
-export function pickSwap(g, id, i, why = 'kept') {
+export function pickSwap(g, id, i) {
   if (g.phase !== 'swap' || g.swap[id] !== 'wait') return false;
   const own = g.seats.find(s => s.id === id);
   if (!Number.isInteger(i) || i < -1 || i >= own.hand.length) return false;
   g.swap[id] = i;
   if (i < 0) { // one no settles it for both partners
     g.swap[partnerOf(g, own).id] = -1;
-    partnerOf(g, own).no = { by: id, why, at: g.swapNo };
+    partnerOf(g, own).no = { by: id, at: g.swapNo };
   }
   if (Object.values(g.swap).includes('wait')) return true;
   const teams = [...new Set(Object.keys(g.swap).map(k => g.seats.find(s => s.id === k).team))].sort();

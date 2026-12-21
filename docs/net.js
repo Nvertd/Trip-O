@@ -5,7 +5,7 @@ import { BACKEND, WORKER_URL, PEER_OPTIONS } from './config.js';
 import { Room } from './room.js';
 
 // Raise this whenever the messages between players change.
-export const VERSION = 19;
+export const VERSION = 20;
 
 // ---- Connection report -----------------------------------------------------
 // A plain list of what happened while connecting. It never contains names, keys

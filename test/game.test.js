@@ -316,7 +316,7 @@ test('play is held until the last swap result has been shown', () => {
   const live = timers.filter(x => x.on);
   assert.equal(room.game.phase, 'results');
   assert.equal(live.length, 1);
-  assert.equal(live[0].ms, 3 * 2400 + 2 * 900 + 400);
+  assert.equal(live[0].ms, 3 * 2400 + 2 * 200 + 400);
   const g = room.game, who = room.players.find(p => p.id === g.seats[g.turn].id).key, move = { t: 'ask', id: g.seats[0].id, end: 'low' };
   room.message(who, move);
   assert.equal(g.shown.length, 0, 'too early');

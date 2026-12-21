@@ -5,7 +5,7 @@ import { newGame, reveal, settle, viewFor, pickSwap, resume, shuffle, winsNow, M
 export const MISS_MS = 2400; // how long a mismatch stays visible
 export const HIT_MS = 1700;
 export const MESSAGE_MS = 2400; // one swap result on screen
-export const BETWEEN_MS = 900; // and the pause before the next
+export const BETWEEN_MS = 200; // and the pause before the next
 const resultsMs = n => n * MESSAGE_MS + (n - 1) * BETWEEN_MS + 400;
 
 export const NAME_MAX = 12;

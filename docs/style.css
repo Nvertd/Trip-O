@@ -303,9 +303,8 @@ dialog form, dialog > div { display: grid; gap: 20px; }
 dialog dl { display: grid; gap: 14px; }
 dialog dt { font-weight: 800; }
 dialog .pairs { display: grid; gap: 8px; }
-.toast { white-space: pre-line; position: fixed; left: 50%; top: 14px; transform: translate(-50%, calc(-100% - 24px)); visibility: hidden; width: max-content; text-align: center; background: var(--solid); color: var(--on-solid); font-weight: 600; padding: 10px 18px; border-radius: 10px; transition: transform .3s var(--ease), visibility .3s; z-index: 20; max-width: calc(100vw - 32px); }
-.toast.show { transform: translate(-50%, 0); visibility: visible; }
-#toast { transition: transform .3s var(--ease), visibility .3s, top .2s; }
+.toast { white-space: pre-line; position: fixed; left: 50%; top: 14px; transform: translate(-50%, calc(-100% - 24px)); visibility: hidden; width: max-content; text-align: center; background: var(--solid); color: var(--on-solid); font-weight: 600; padding: 10px 18px; border-radius: 10px; transition: transform .18s var(--ease), visibility .18s; /* leaves quickly, so the next can follow */ z-index: 20; max-width: calc(100vw - 32px); }
+.toast.show { transform: translate(-50%, 0); visibility: visible; transition-duration: .3s; }
 
 /* ---- Short windows, such as small laptops: smaller pictures so players fit ---- */
 @media (min-width: 861px) and (max-height: 719px) {

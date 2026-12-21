@@ -31,6 +31,13 @@ function toast(text, onShow) { // onShow runs the moment the message appears
   toasts.push({ text, onShow });
   if (toasts.length === 1) nextToast();
 }
+// A message that stays until it is closed.
+let stuck;
+function sticky(text) {
+  stuck?.remove();
+  stuck = text && el('.sticky', { role: 'alert' }, el('span', {}, text), el('button.btn', { onclick: () => sticky(null) }, t('ok')));
+  if (stuck) document.body.append(stuck);
+}
 function nextToast() {
   const e = document.getElementById('toast');
   if (!toasts.length) return;
@@ -390,7 +397,7 @@ function qr() {
   return box;
 }
 
-const screen = node => { table = null; $app.replaceChildren(node); };
+const screen = node => { table = null; sticky(null); $app.replaceChildren(node); };
 
 // ---- Home ------------------------------------------------------------------
 function home(error) {
@@ -421,7 +428,7 @@ const nameOf = id => state.players.find(p => p.id === id)?.name ?? '';
 const seedOf = id => Number(id.slice(1)) - 1;
 
 const TEAMS = 'ABC';
-const badge = team => el('span.badge', { title: t('team', { a: TEAMS[team] }) }, TEAMS[team]);
+const badge = team => el('span.badge.team' + team, { title: t('team', { a: TEAMS[team] }) }, TEAMS[team]);
 
 function modePicker(host, online) {
   if (online !== 4 && online !== 6) return el('p.tip', {}, t('coopTip'));
@@ -431,7 +438,7 @@ function modePicker(host, online) {
   const at = i => state.players.filter(p => p.online && state.teams[p.id] === i);
   box.append(el('.teams.of' + online / 2, {}, Array.from({ length: online / 2 }, (_, i) => {
     const inIt = at(i), mine = state.teams[state.you] === i;
-    return el('.teambox', {}, el('.teamname', {}, badge(i), t('team', { a: TEAMS[i] }),
+    return el('.teambox.team' + i, {}, el('.teamname', {}, badge(i), t('team', { a: TEAMS[i] }),
         mine && !state.locked && el('button.link.leaveteam', { onclick: () => net.send({ t: 'team', team: null }) }, t('leaveTeam'))),
       inIt.map(p => el('.member', {}, paintAvatar(el('.avatar'), p.name, avatars[p.id], seedOf(p.id)), el('span', {}, p.name))),
       Array.from({ length: 2 - inIt.length }, (_, k) => k === 0 && !mine && !state.locked
@@ -446,7 +453,7 @@ function modePicker(host, online) {
 function lobby() {
   const host = state.you === state.host, online = state.players.filter(p => p.online).length;
   const rows = state.players.map(p => el('li', {},
-    paintAvatar(el('.avatar'), p.name, avatars[p.id], seedOf(p.id)), el('span.who', {}, p.name),
+    paintAvatar(el('.avatar'), p.name, avatars[p.id], seedOf(p.id)), el('span.who' + (state.coop && state.teams[p.id] !== undefined && (online === 4 || online === 6) ? '.team' + state.teams[p.id] : ''), {}, p.name),
     el('span.muted', {}, !p.online ? t('offline') : p.id === state.host ? t('host') : p.id === state.you ? t('you') : ''),
     p.id === state.you ? el('button.link', { onclick: editProfile }, t('profile')) : host && el('button.link', { onclick: () => net.send({ t: 'kick', id: p.id }) }, t('remove'))));
   while (rows.length < MIN_PLAYERS) rows.push(el('li.empty', {}, el('.avatar'), el('span.who', {}, t('openSeat'))));
@@ -466,10 +473,12 @@ function lobby() {
 }
 
 // ---- Table: built once per deal, then updated in place so cards can animate -
+const small = matchMedia('(max-width: 860px)');
+small.addEventListener('change', () => table?.place());
 const tableSig = g => g.seats.map(s => s.id + (s.team ?? '')).join();
 function buildTable(g) {
   const mineAt = g.seats.findIndex(s => s.id === state.you), n = g.seats.length;
-  const T = { sig: tableSig(g), swapNo: g.swapNo, newsNo: g.news?.no, seats: new Map(), cards: [] };
+  const T = { sig: tableSig(g), swapNo: g.swapNo, newsNo: g.news && g.news.at + ':' + g.news.by, seats: new Map(), cards: [] };
   const total = g.middle.length;
 
   T.middle = el('.middle');
@@ -482,7 +491,7 @@ function buildTable(g) {
   });
   T.middle.append(...T.cards);
   T.board = g.coop ? el('.board') : null; // the score of each team, under your own name
-  T.root = el('.table.n' + n + (g.coop ? '.coop' : ''), {}, el('.break'), g.coop ? null : T.middle);
+  T.root = el('.table.n' + n + (g.coop ? '.coop' : '') + (n > 3 ? '.tight' : ''), {}, el('.break'), g.coop ? null : T.middle);
 
   g.seats.forEach((s, i) => {
     const mine = s.id === state.you, k = (i - mineAt + n) % n;
@@ -494,7 +503,7 @@ function buildTable(g) {
       T.mine = el('.mine', {}, T.status, S.hand);
       S.root = T.self = el('.self', {}, el('button.selfbtn', { onclick: editProfile, title: t('profile') }, pfp, S.name), S.sets);
     } else {
-      S.root = el('.seat', {}, el('.pbox', {}, el('.plate', {}, pfp), el('.line', {}, S.name, S.sets), S.hand));
+      S.root = el('.seat.k' + k, {}, el('.pbox', {}, el('.plate', {}, pfp), el('.line', {}, S.name, S.sets), S.hand));
       // Clockwise around the middle, starting from you at the bottom.
       const a = Math.PI / 2 + k * 2 * Math.PI / n;
       S.root.style.setProperty('--x', `calc(50% + ${Math.cos(a).toFixed(4)} * (50% - 150px))`);
@@ -502,13 +511,18 @@ function buildTable(g) {
       S.root.style.order = k;
       T.root.append(S.root);
     }
+    if (g.coop) S.root.classList.add('team' + s.team);
     T.seats.set(s.id, S);
   });
+  T.slot = el('.selfslot'); // on phones with 5 or 6 players you sit among the others
+  T.root.append(T.slot);
 
   T.view = el('.game', {},
     el('header.top', {}, T.self, T.debug = el('span'),
       tool(BOOK, t('rulesShort'), howTo), T.end = tool(STOP, t('endGame'), endGame), tool(EXIT, t('leave'), leave), themeButton(), T.board),
     T.root, T.mine);
+  T.place = () => (small.matches && n > 4 ? T.slot : T.view.firstChild).prepend(T.self);
+  T.place();
   screen(T.view);
   return T;
 }
@@ -564,10 +578,10 @@ function drawBoard(T, g) {
   const own = g.seats.find(s => s.id === state.you).team;
   T.board.replaceChildren(...Array.from({ length: g.seats.length / 2 }, (_, i) => {
     const pair = g.seats.filter(s => s.team === i), sets = pair.flatMap(s => s.sets);
-    return el('.boardrow' + (i === own ? '.own' : ''), {}, badge(i), el('span.names', {}, pair.map(s => nameOf(s.id)).join(' + ')), el('.sets', {}, sets.map(chip)));
+    return el('.boardrow.team' + i + (i === own ? '.own' : ''), {}, badge(i), el('span.names', {}, pair.map(s => nameOf(s.id)).join(' + ')), el('.sets', {}, sets.map(chip)));
   }));
 }
-const side = (g, group) => group.map(s => el('.person', {}, el('span.pfp', {}, paintAvatar(el('.avatar'), nameOf(s.id), avatars[s.id], seedOf(s.id)), g.coop && badge(s.team)), el('span.pname', {}, nameOf(s.id))));
+const side = (g, group) => group.map(s => el('.person' + (g.coop ? '.team' + s.team : ''), {}, el('span.pfp', {}, paintAvatar(el('.avatar'), nameOf(s.id), avatars[s.id], seedOf(s.id)), g.coop && badge(s.team)), el('span.pname', {}, nameOf(s.id))));
 // Two face-down cards cross between the partners of every team that swapped.
 function flySwaps(T, g) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -610,25 +624,27 @@ function drawTable() {
   T.end.hidden = state.you !== state.host || g.phase === 'over';
   T.debug.replaceChildren(debugTools() ?? '');
 
-  const swapping = g.phase === 'swap' ? g.swap : null;
+  const swapping = g.phase === 'swap' ? g.swap : null, ownTeam = g.seats.find(s => s.id === state.you).team;
   if (T.swapNo !== g.swapNo) { // a swap has just been settled
     T.swapNo = g.swapNo;
-    if (g.swapped.length) {
-      const teams = g.swapped.map(i => TEAMS[i]), got = T.inSwap && g.got;
-      toast(got ? t('gotCard', { n: got }) : t(teams.length > 1 ? 'teamsSwapped' : 'teamSwapped', { a: teams.join(', ') }), () => {
-        if (table !== T) return;
-        flySwaps(T, g);
-        if (!got) return;
-        T.got = got;
-        drawTable();
-        setTimeout(() => { T.got = null; if (table === T) drawTable(); }, GOT_MS);
-      });
-    }
+    // One message for all teams, in order. The cards fly while it shows.
+    const got = T.inSwap && g.got;
+    toast(g.results.map(({ team, ok }) => t(!ok ? 'noSwap' : got && team === ownTeam ? 'gotCard' : 'teamSwapped', { a: TEAMS[team], n: got })).join('\n'), () => {
+      if (table !== T) return;
+      flySwaps(T, g);
+      if (!got) return;
+      T.got = got;
+      drawTable();
+      setTimeout(() => { T.got = null; if (table === T) drawTable(); }, GOT_MS);
+    });
   }
-  if (g.news && T.newsNo !== g.news.no) {
-    T.newsNo = g.news.no;
-    toast(g.news.by ? t(g.news.why === 'away' ? 'noSwapAway' : 'noSwapKept', { name: nameOf(g.news.by) }) : t('noSwap', { a: TEAMS[g.news.team] }));
+  // Your partner said no: stays until you close it, or until the next swap or the end.
+  const no = g.news && g.news.at + ':' + g.news.by;
+  if (T.newsNo !== no) {
+    T.newsNo = no;
+    sticky(no && g.phase !== 'over' ? t(g.news.why === 'away' ? 'noSwapAway' : 'noSwapKept', { name: nameOf(g.news.by) }) : null);
   }
+  if (g.phase === 'over') sticky(null);
   T.inSwap = !!swapping && swapping.mine !== null;
   if (swapping?.mine !== 'wait') T.choice = null;
   if (T.board) drawBoard(T, g);

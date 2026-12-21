@@ -23,7 +23,7 @@ export function newGame(ids, first = 0, teams = null) {
   const seats = ids.map((id, i) => ({
     id, team: teams ? teams[i] : null, got: null, hand: deck.splice(0, size).sort((a, b) => a - b), lo: 0, hi: 0, sets: [],
   }));
-  const g = { seats, middle: deck, up: [], turn: first, shown: [], phase: 'turn', winner: null, winSets: null, coop: !!teams, swap: null, swapNo: 0, swapped: [], news: null };
+  const g = { seats, middle: deck, up: [], turn: first, shown: [], phase: 'turn', winner: null, winSets: null, coop: !!teams, swap: null, swapNo: 0, swapped: [], results: [] };
   if (teams) openSwap(g, null);
   return g;
 }
@@ -34,7 +34,7 @@ const partnerOf = (g, s) => g.seats.find(x => x !== s && x.team === s.team);
 function openSwap(g, exceptTeam) {
   g.swap = {};
   for (const s of g.seats) {
-    s.got = null;
+    s.got = s.no = null;
     if (s.team !== exceptTeam && s.hand.length && partnerOf(g, s).hand.length) g.swap[s.id] = 'wait';
   }
   if (Object.keys(g.swap).length) g.phase = 'swap';
@@ -48,9 +48,10 @@ export function pickSwap(g, id, i, why = 'kept') {
   g.swap[id] = i;
   if (i < 0) { // one no settles it for both partners
     g.swap[partnerOf(g, own).id] = -1;
-    g.news = { no: (g.news?.no ?? 0) + 1, team: own.team, by: id, why };
+    partnerOf(g, own).no = { by: id, why, at: g.swapNo };
   }
   if (Object.values(g.swap).includes('wait')) return true;
+  const teams = [...new Set(Object.keys(g.swap).map(k => g.seats.find(s => s.id === k).team))].sort();
   g.swapped = [];
   for (const s of g.seats) {
     const p = partnerOf(g, s), a = g.swap[s.id], b = g.swap[p.id];
@@ -61,6 +62,7 @@ export function pickSwap(g, id, i, why = 'kept') {
     g.swapped.push(s.team);
   }
   for (const s of g.seats) s.hand.sort((x, y) => x - y);
+  g.results = teams.map(team => ({ team, ok: g.swapped.includes(team) }));
   g.swap = null;
   g.swapNo++;
   g.phase = 'turn';
@@ -125,13 +127,14 @@ export function settle(g) {
 
 // What one player is allowed to know. Hidden cards are never included.
 export function viewFor(g, id) {
-  const me = g.seats.find(s => s.id === id), news = g.news;
+  const me = g.seats.find(s => s.id === id);
   return {
     phase: g.phase, turn: g.seats[g.turn].id, winner: g.winner, winSets: g.winSets, shown: g.shown,
     coop: g.coop, swapNo: g.swapNo, swapped: g.swapped ?? [], // which teams swapped, never which cards
     got: me?.got ?? null,
-    // Everyone learns that a team did not swap. Only the partner learns why.
-    news: news && { no: news.no, team: news.team, ...(me && me.team === news.team && id !== news.by ? { by: news.by, why: news.why } : {}) },
+    results: g.results ?? [], // every team that could swap, in order, once all are done
+    // A refusal is told at once, but only to the partner.
+    news: me?.no ?? null,
     swap: g.swap && { mine: g.swap[id] ?? null, waiting: Object.keys(g.swap).filter(k => g.swap[k] === 'wait') },
     middle: g.middle.map((n, i) => (n == null ? null : g.up.includes(i) ? n : 0)), // 0 = face down
     seats: g.seats.map(s => ({

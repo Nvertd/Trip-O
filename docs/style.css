@@ -143,9 +143,9 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 /* ---- Table ---- */
 .game { height: 100dvh; min-height: 600px; display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: minmax(0, 1fr); overflow: hidden; }
 .top { display: flex; align-items: center; gap: 6px 18px; padding: 10px 20px; }
-.self { display: flex; align-items: center; gap: 12px; min-width: 0; margin-right: auto; }
+.self { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; margin-right: auto; }
 .self .avatar { --s: 40px; }
-.selfbtn { display: flex; align-items: center; gap: 16px; padding: 7px; min-width: 0; }
+.selfbtn { display: flex; align-items: center; gap: 10px; padding: 5px; min-width: 0; }
 .tool .icon { display: none; }
 .table { position: relative; width: 100%; max-width: 1360px; margin: 0 auto; min-height: 0; }
 .middle { position: absolute; left: 50%; top: 53%; transform: translate(-50%, -50%); display: grid; grid-template-columns: repeat(var(--cols), var(--cw)); gap: 18px; --w: var(--cw); }
@@ -154,12 +154,16 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .n4 .middle, .n6 .middle { top: auto; bottom: 10px; transform: translateX(-50%); } /* leave room for the player opposite */
 @keyframes ready { 0%, 100% { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--pick); } 50% { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px color-mix(in srgb, var(--pick) 65%, var(--bg)); } }
 
-.seat { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); width: 230px; display: grid; grid-template-columns: 100%; justify-items: center; gap: 6px; pointer-events: none; }
-.plate { display: flex; align-items: center; gap: 16px; padding-top: 7px; }
-.avatar { transition: box-shadow .3s; }
-.turn .avatar { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--turn); }
+.seat { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); width: 190px; display: grid; grid-template-columns: 100%; justify-items: center; gap: 4px; pointer-events: none; }
+.plate { display: flex; align-items: center; gap: 16px; }
+/* Whose turn it is: one box around the whole player. */
+.seat::before, .self::before { content: ""; position: absolute; inset: -8px; border-radius: 14px; border: 2.5px solid var(--turn); background: color-mix(in srgb, var(--turn) 12%, transparent); opacity: 0; transition: opacity .25s, bottom .25s; pointer-events: none; z-index: -1; }
+.seat, .self { isolation: isolate; }
+.seat.turn::before, .self.turn::before { opacity: 1; }
+.seat:has(.hand[data-up="0"])::before { bottom: 14px; } /* hug the cards when none are revealed */
+.self::before { inset: -2px -8px -2px -2px; }
 .away .avatar, .away .name { opacity: .5; }
-.line { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; margin-top: 6px; }
+.line { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; }
 .name { font-weight: 700; line-height: 1.25; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sets { display: flex; gap: 4px; flex: none; }
 .sets:empty { display: none; }
@@ -168,7 +172,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .hand .card { transition: width .35s var(--ease), height .35s var(--ease), margin .35s var(--ease), opacity .3s, transform .3s var(--ease); }
 .hand .card.leave { width: 0; margin: 0; opacity: 0; }
 /* Other players' cards: hidden ones overlap just enough to fit the space they have. */
-.seat .hand { height: 66px; align-items: flex-start; --mini: 30px; --upw: 47px; --cell: 230px;
+.seat .hand { margin-top: 3px; height: 66px; align-items: flex-start; --mini: 30px; --upw: 47px; --cell: 230px;
   --step: clamp(2px, (var(--cell) - 10px - var(--ends) * (var(--mini) + 10px) - var(--up) * (var(--upw) + 4px) - var(--mini)) / var(--gaps), 12px); }
 .seat .hand .back { box-shadow: 0 0 0 1.5px var(--bg); }
 .seat .hand .card { --w: var(--mini); height: calc(var(--mini) * 1.4); margin-left: calc(var(--step) - var(--w)); }
@@ -211,17 +215,19 @@ dialog .pairs { display: grid; gap: 8px; }
   .top { padding: 4px 8px; gap: 0; }
   .self { gap: 8px; }
   .self .avatar { --s: 32px; }
-  .selfbtn { gap: 11px; }
+  .selfbtn { gap: 8px; }
   .tool .word { display: none; }
   .tool, .top .iconbtn { width: 36px; min-width: 36px; padding: 0; display: grid; place-items: center; flex: none; }
   .tool .icon { display: grid; }
   .table { display: flex; flex-wrap: wrap; justify-content: center; align-content: space-evenly; gap: 10px 0; padding: 4px; }
   .middle, .n4 .middle, .n6 .middle { position: static; transform: none; order: 9; margin: 0 10%; gap: 14px; }
   .break { flex-basis: 100%; order: 8; }
-  .seat { position: static; transform: none; width: 33.33%; max-width: 230px; gap: 5px; padding: 0 3px; }
+  .seat { position: relative; left: auto; top: auto; transform: none; width: 33.33%; max-width: 230px; gap: 3px; padding: 0 3px; }
+  .seat::before { inset: -6px 0; }
+  .seat:has(.hand[data-up="0"])::before { bottom: 6px; }
   .n3 .seat, .n5 .seat { width: 50%; }
   .seat .avatar { --s: 32px; }
-  .line { gap: 5px; margin-top: 4px; }
+  .line { gap: 5px; }
   .line .name { font-size: .9375rem; }
   .sets { gap: 3px; }
   .sets span { height: 19px; min-width: 19px; line-height: 19px; padding: 0 3px; font-size: .75rem; border-radius: 5px; }

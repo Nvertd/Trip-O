@@ -1,0 +1,37 @@
+// All text lives here. To add a language, copy the `en` block (for example to
+// `ja` or `zh-Hant`), translate the values, and it is picked up from the browser.
+const STRINGS = {
+  en: {
+    tagline: 'Find three of a kind. Remember everything.',
+    yourName: 'Your name', namePlaceholder: 'Name', changePicture: 'Change picture', removePicture: 'Remove picture',
+    createRoom: 'Create a room', roomCode: 'Room code', join: 'Join', joinRoom: 'Join room {code}', or: 'or',
+    room: 'Room {code}', copyLink: 'Copy invite link', invite: 'Invite', copied: 'Link copied', leave: 'Leave', howTo: 'How to play',
+    you: 'You', host: 'Host', offline: 'Offline', remove: 'Remove', save: 'Save', cancel: 'Cancel', close: 'Close', profile: 'Your profile',
+    needPlayers: 'You need at least 3 players to start.', waitHost: 'Waiting for {name} to start the game.',
+    start: 'Start game', openSeat: 'Open seat',
+    lowest: 'Lowest', highest: 'Highest', askLowest: 'Reveal the lowest card of {name}', askHighest: 'Reveal the highest card of {name}',
+    middleCard: 'Middle card {i}, face down', yourTurn: 'Your turn', pickAny: 'Flip a card or reveal a lowest or highest',
+    find: 'Find another {n}', turnOf: '{name} is playing', miss: 'No match', hit: 'Three {n}s!',
+    winsAlone: 'wins alone', linkedTo: 'linked to {a}', cardLabel: '{n}, {links}',
+    youWin: 'You win', wins: '{name} wins', withSeven: 'with the three 7s', withPair: 'with linked sets {a} and {b}',
+    again: 'Play again', backToRoom: 'Back to room', waitAgain: 'Waiting for the host to deal again.',
+    skip: 'Skip {name}', isOffline: '{name} is offline', connecting: 'Connecting to the room…', reconnecting: 'Connection lost. Reconnecting…',
+    leaveSure: 'Leave this game?', leaveHost: 'You are hosting, so leaving ends the room for everyone.', leaveGuest: 'You can come back with the same link.', stay: 'Stay',
+    err_missing: 'There is no open room with that code. Check it with your host.', err_playing: 'That room is in the middle of a game. Ask the host to return to the room, then join.',
+    err_full: 'That room already has 6 players.', err_removed: 'The host removed you from the room.', err_bad: 'Could not join. Reload and try again.',
+    err_picture: 'That file could not be read as a picture. Try a JPG or PNG.', err_code: 'Room codes have 5 letters or numbers.',
+    rules: [
+      ['Goal', 'Collect two linked sets of three, or the three 7s on their own. Numbers are linked when they add up to 7 or differ by 7. Linked numbers share a color, and every card lists its links.'],
+      ['Your turn', 'Reveal cards one at a time. Flip any card in the middle, or reveal the lowest or highest hidden card in anyone\u2019s hand, including yours.'],
+      ['Match or miss', 'Keep going while the numbers match. Reveal all three to keep the set. On a mismatch, every card goes back where it was. Either way, play passes on.'],
+      ['Remember', 'There is no history. What you saw is up to you.'],
+    ],
+  },
+};
+
+const pick = navigator.languages.find(l => STRINGS[l]) ?? navigator.languages.map(l => l.split('-')[0]).find(l => STRINGS[l]) ?? 'en';
+document.documentElement.lang = pick;
+export const t = (key, vars = {}) => {
+  const s = STRINGS[pick][key] ?? STRINGS.en[key] ?? key;
+  return typeof s === 'string' ? s.replace(/\{(\w+)\}/g, (_, k) => vars[k]) : s;
+};

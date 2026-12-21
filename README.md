@@ -1,0 +1,52 @@
+# Tercet
+
+An online card game for 3 to 6 friends. Find three of a kind by flipping cards in the
+middle or revealing the lowest or highest card in anyone's hand. Win with two linked
+sets (numbers that add up to 7 or differ by 7) or with the three 7s.
+
+There is no build step. The page in `docs/` is served as it is.
+
+## Try it on your computer
+
+    npm run dev                                  # needs Node 22+
+
+Open the address it prints in three tabs. Each tab is a separate player.
+
+## Option A: GitHub Pages (prototype)
+
+The room creator's browser is the referee, and friends connect straight to it.
+
+1. Create a GitHub repository and push this folder to `main`.
+2. In the repository: Settings > Pages > Source "Deploy from a branch" > `main`, `/docs` > Save.
+3. After a minute, open `https://YOUR-NAME.github.io/REPO/`, create a room and share the link.
+
+Limits: the creator must keep their tab open (reloading is fine) and should host from a
+computer, because phones pause background tabs. The creator could peek at hidden cards
+with developer tools. Matchmaking uses PeerJS's free public service, and some strict
+networks may block the connection.
+
+## Option B: Cloudflare (no player is the host)
+
+A Durable Object is the referee, so nobody can peek and anyone can leave and return.
+
+1. In `docs/config.js`, set `BACKEND = 'cloudflare'`.
+2. `npm install`
+3. `npx wrangler login` (opens the browser; a free account is enough)
+4. `npm run deploy`, then share the `workers.dev` address it prints.
+
+To keep the page on GitHub Pages and use Cloudflare only as the referee, also put the
+`workers.dev` address in `WORKER_URL` and push again.
+
+## Where things are
+
+| File | What it does |
+|---|---|
+| `docs/game.js` | Rules only |
+| `docs/room.js` | The referee: players, turns, timing. Shared by both options |
+| `docs/net.js` | The two connection methods |
+| `docs/config.js` | The switch between them |
+| `docs/app.js`, `docs/style.css` | Interface |
+| `docs/strings.js` | All text, ready for more languages |
+| `worker/index.js` | Cloudflare wrapper around `room.js` |
+
+Tests: `npm test`. PeerJS and the Red Hat Display font are bundled in `docs/vendor` with their licenses.

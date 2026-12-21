@@ -1,0 +1,14 @@
+{
+  "name": "tercet",
+  "version": "1.0.0",
+  "description": "Online card game for 3 to 6 friends",
+  "scripts": {
+    "test": "node --test",
+    "dev": "npx wrangler dev",
+    "deploy": "npx wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "type": "module"
+}

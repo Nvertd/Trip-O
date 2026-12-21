@@ -31,12 +31,17 @@ function toast(text, onShow, ms = 2400) { // onShow runs the moment the message 
   toasts.push({ text, onShow, ms });
   if (toasts.length === 1) nextToast();
 }
-// A message that stays until it is closed.
+// Looks like every other message, but stays until it is closed. Others show below it.
 let stuck;
 function sticky(text) {
   stuck?.remove();
-  stuck = text && el('.sticky', { role: 'alert' }, el('span', {}, text), el('button.btn', { onclick: () => sticky(null) }, t('ok')));
-  if (stuck) document.body.append(stuck);
+  stuck = text && el('.toast.stay', { role: 'alert' }, el('span', {}, text), el('button', { type: 'button', title: t('close'), ariaLabel: t('close'), onclick: () => sticky(null) }, icon(CROSS)));
+  if (stuck) {
+    document.body.append(stuck);
+    stuck.offsetWidth; // lets it slide in like the others
+    stuck.classList.add('show');
+  }
+  document.getElementById('toast').style.top = stuck ? 14 + stuck.offsetHeight + 8 + 'px' : '';
 }
 function nextToast() {
   const e = document.getElementById('toast');
@@ -507,7 +512,7 @@ function buildTable(g) {
       // Clockwise around the middle, starting from you at the bottom.
       const a = Math.PI / 2 + k * 2 * Math.PI / n;
       S.root.style.setProperty('--x', `calc(50% + ${Math.cos(a).toFixed(4)} * (50% - 150px))`);
-      S.root.style.setProperty('--y', `calc(50% + ${(Math.sin(a) * (n === 6 && k % 3 ? 1.25 : 1)).toFixed(4)} * (50% - 84px) + ${g.coop && n === 6 && k % 3 ? 40 : 0}px)`);
+      S.root.style.setProperty('--y', `calc(50% + ${(Math.sin(a) * (n === 6 && k % 3 ? 1.25 : 1)).toFixed(4)} * (50% - var(--half, 84px)) + ${g.coop && n === 6 && k % 3 ? 40 : 0}px)`);
       S.root.style.order = k;
       T.root.append(S.root);
     }

@@ -291,10 +291,22 @@ dialog form, dialog > div { display: grid; gap: 20px; }
 dialog dl { display: grid; gap: 14px; }
 dialog dt { font-weight: 800; }
 dialog .pairs { display: grid; gap: 8px; }
-.sticky { position: fixed; left: 50%; top: 44%; transform: translate(-50%, -50%); z-index: 8; display: flex; align-items: center; gap: 16px; width: max-content; max-width: calc(100vw - 32px); padding: 14px 14px 14px 20px; border-radius: 14px; background: var(--surface); font-weight: 700; box-shadow: 0 0 0 1.5px var(--line), 0 14px 44px #0008; }
-.sticky .btn { background: var(--solid); color: var(--on-solid); box-shadow: none; }
-#toast { white-space: pre-line; position: fixed; left: 50%; top: 14px; transform: translate(-50%, calc(-100% - 24px)); visibility: hidden; width: max-content; text-align: center; background: var(--solid); color: var(--on-solid); font-weight: 600; padding: 10px 18px; border-radius: 10px; transition: transform .3s var(--ease), visibility .3s; z-index: 20; max-width: calc(100vw - 32px); }
-#toast.show { transform: translate(-50%, 0); visibility: visible; }
+.toast { white-space: pre-line; position: fixed; left: 50%; top: 14px; transform: translate(-50%, calc(-100% - 24px)); visibility: hidden; width: max-content; text-align: center; background: var(--solid); color: var(--on-solid); font-weight: 600; padding: 10px 18px; border-radius: 10px; transition: transform .3s var(--ease), visibility .3s; z-index: 20; max-width: calc(100vw - 32px); }
+.toast.show { transform: translate(-50%, 0); visibility: visible; }
+.toast.stay { display: flex; align-items: center; gap: 6px; padding-right: 6px; text-align: left; }
+.toast.stay button { width: 32px; height: 32px; margin: -5px 0; flex: none; display: grid; place-items: center; border-radius: 8px; }
+.toast.stay button:hover { background: #8883; }
+.toast.stay svg { width: 18px; height: 18px; }
+#toast { transition: transform .3s var(--ease), visibility .3s, top .2s; }
+
+/* ---- Short windows, such as small laptops: smaller pictures so players fit ---- */
+@media (min-width: 861px) and (max-height: 719px) {
+  .table { --half: 70px; }
+  .seat .avatar { --s: 38px; }
+  .seat .hand { height: 58px; --upw: 41px; }
+  .pbox::before { inset: -6px -8px; }
+  .pbox:has(.hand[data-up="0"])::before { bottom: 9px; }
+}
 
 /* ---- Phones and narrow windows: opponents in rows above the middle ---- */
 @media (max-width: 860px) {

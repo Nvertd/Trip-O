@@ -23,7 +23,7 @@ export function newGame(ids, first = 0, teams = null) {
   const seats = ids.map((id, i) => ({
     id, team: teams ? teams[i] : null, got: null, hand: deck.splice(0, size).sort((a, b) => a - b), lo: 0, hi: 0, sets: [],
   }));
-  const g = { seats, middle: deck, up: [], turn: first, shown: [], phase: 'turn', winner: null, winSets: null, coop: !!teams, swap: null, swapNo: 0 };
+  const g = { seats, middle: deck, up: [], turn: first, shown: [], phase: 'turn', winner: null, winSets: null, coop: !!teams, swap: null, swapNo: 0, news: null };
   if (teams) openSwap(g, null);
   return g;
 }
@@ -40,11 +40,16 @@ function openSwap(g, exceptTeam) {
   if (Object.keys(g.swap).length) g.phase = 'swap';
   else g.swap = null;
 }
-export function pickSwap(g, id, i) {
+// why: 'kept' when a player says no, 'away' when the host moves on without them.
+export function pickSwap(g, id, i, why = 'kept') {
   if (g.phase !== 'swap' || g.swap[id] !== 'wait') return false;
   const own = g.seats.find(s => s.id === id);
   if (!Number.isInteger(i) || i < -1 || i >= own.hand.length) return false;
   g.swap[id] = i;
+  if (i < 0) { // one no settles it for both partners
+    g.swap[partnerOf(g, own).id] = -1;
+    g.news = { no: (g.news?.no ?? 0) + 1, team: own.team, by: id, why };
+  }
   if (Object.values(g.swap).includes('wait')) return true;
   for (const s of g.seats) {
     const p = partnerOf(g, s), a = g.swap[s.id], b = g.swap[p.id];
@@ -118,9 +123,12 @@ export function settle(g) {
 
 // What one player is allowed to know. Hidden cards are never included.
 export function viewFor(g, id) {
+  const me = g.seats.find(s => s.id === id), news = g.news;
   return {
     phase: g.phase, turn: g.seats[g.turn].id, winner: g.winner, winSets: g.winSets, shown: g.shown,
-    coop: g.coop, swapNo: g.swapNo, got: g.seats.find(s => s.id === id)?.got ?? null,
+    coop: g.coop, swapNo: g.swapNo, got: me?.got ?? null,
+    // Everyone learns that a team did not swap. Only the partner learns why.
+    news: news && { no: news.no, team: news.team, ...(me && me.team === news.team && id !== news.by ? { by: news.by, why: news.why } : {}) },
     swap: g.swap && { mine: g.swap[id] ?? null, waiting: Object.keys(g.swap).filter(k => g.swap[k] === 'wait') },
     middle: g.middle.map((n, i) => (n == null ? null : g.up.includes(i) ? n : 0)), // 0 = face down
     seats: g.seats.map(s => ({

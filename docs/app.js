@@ -25,13 +25,21 @@ function el(spec, props = {}, ...kids) {
   return e;
 }
 
-let toastTimer;
+const toasts = []; // shown one after another, so none is lost
 function toast(text) {
+  if (toasts.includes(text) || toasts.length > 3) return;
+  toasts.push(text);
+  if (toasts.length === 1) nextToast();
+}
+function nextToast() {
   const e = document.getElementById('toast');
-  e.textContent = text;
+  if (!toasts.length) return;
+  e.textContent = toasts[0];
   e.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => e.classList.remove('show'), 2600);
+  setTimeout(() => {
+    e.classList.remove('show');
+    setTimeout(() => { toasts.shift(); nextToast(); }, 300);
+  }, 2400);
 }
 
 // ---- Cards -----------------------------------------------------------------
@@ -43,6 +51,7 @@ const icon = path => {
 const BOOK = '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.300c-.7.4-1 .9-1 1.700M12 17v.01"/>';
 const COPY = '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/>';
 const SIGNAL = '<path d="M2.5 9a14 14 0 0 1 19 0M6 12.8a9 9 0 0 1 12 0M9.3 16.4a4.2 4.2 0 0 1 5.4 0M12 20v.01"/>';
+const CROSS = '<path d="M6 6l12 12M18 6L6 18"/>';
 const EXIT = '<path d="M14 4H6v16h8M11 12h10M17.5 8.5 21 12l-3.5 3.5"/>', BUG = '<path d="M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM4 8l4 2M20 8l-4 2M3.5 13H8M16 13h4.5M4 19l4-2M20 19l-4-2"/>';
 // Words on wide screens, icons on phones.
 const tool = (path, label, onclick, cls = '') => el('button.link.tool' + cls, { onclick, title: label, ariaLabel: label }, icon(path), el('span.word', {}, label));
@@ -402,7 +411,7 @@ const nameOf = id => state.players.find(p => p.id === id)?.name ?? '';
 const seedOf = id => Number(id.slice(1)) - 1;
 
 const TEAMS = 'ABC';
-const badge = team => el('span.badge.team' + team, { title: t('team', { a: TEAMS[team] }) }, TEAMS[team]);
+const badge = team => el('span.badge', { title: t('team', { a: TEAMS[team] }) }, TEAMS[team]);
 
 function modePicker(host, online) {
   if (online !== 4 && online !== 6) return el('p.tip', {}, t('coopTip'));
@@ -450,7 +459,7 @@ function lobby() {
 const tableSig = g => g.seats.map(s => s.id + (s.team ?? '')).join();
 function buildTable(g) {
   const mineAt = g.seats.findIndex(s => s.id === state.you), n = g.seats.length;
-  const T = { sig: tableSig(g), swapNo: g.swapNo, seats: new Map(), cards: [] };
+  const T = { sig: tableSig(g), swapNo: g.swapNo, newsNo: g.news?.no, seats: new Map(), cards: [] };
   const total = g.middle.length;
 
   T.middle = el('.middle');
@@ -494,6 +503,7 @@ function buildTable(g) {
   return T;
 }
 
+const GOT_MS = 4000; // how long a card from your partner stays marked, for you only
 function updateHand(S, s, can, wait, swap, T) {
   // Collected cards always leave from the ends that were showing.
   if (s.count < S.cards.length && S.cards.length - s.count === S.lo + S.hi) {
@@ -515,7 +525,7 @@ function updateHand(S, s, can, wait, swap, T) {
     const fromEnd = i - (s.count - S.hi), out = i < S.lo || fromEnd >= 0;
     showCard(c, s.hand ? s.hand[i] : i < S.lo ? s.low[i] : fromEnd >= 0 ? s.high[fromEnd] : 0);
     c.classList.toggle('out', out);
-    countdown(c, out && wait);
+    countdown(c, (out && wait) || (S.mine && T.got && i === s.hand.indexOf(T.got) && GOT_MS));
     // The lowest and highest cards still hidden can be picked, in any hand.
     const low = i === S.lo, high = i === s.count - S.hi - 1, pick = !!(can && (low || high));
     c.classList.toggle('pick', pick);
@@ -546,7 +556,7 @@ function drawBoard(T, g) {
 const side = (g, group) => group.map(s => el('.person', {}, el('span.pfp', {}, paintAvatar(el('.avatar'), nameOf(s.id), avatars[s.id], seedOf(s.id)), g.coop && badge(s.team)), el('span.pname', {}, nameOf(s.id))));
 function swapStatus(g, sw, choice) {
   const partner = g.seats.find(s => s.id !== state.you && s.team === g.seats.find(x => x.id === state.you).team);
-  const keep = el('button.btn', { onclick: () => net.send({ t: 'swap', i: -1 }) }, t('keep')), name = nameOf(partner.id);
+  const keep = el('button.btn.keep', { onclick: () => net.send({ t: 'swap', i: -1 }) }, icon(CROSS), t('keep')), name = nameOf(partner.id);
   if (sw.mine === 'wait' && choice != null) return [t('give', { n: g.seats.find(s => s.id === state.you).hand[choice], name }),
     el('span.choices', {}, el('button.btn.primary', { onclick: () => net.send({ t: 'swap', i: choice }) }, t('confirmSwap')), keep), el('small', {}, t('giveHint'))];
   if (sw.mine === 'wait') return [t('swapWith', { name }), el('span.choices', {}, keep), el('small', {}, t('swapHint'))];
@@ -566,7 +576,15 @@ function drawTable() {
   const swapping = g.phase === 'swap' ? g.swap : null;
   if (T.swapNo !== g.swapNo) { // a swap has just been settled
     T.swapNo = g.swapNo;
-    if (T.inSwap) toast(g.got ? t('gotCard', { n: g.got }) : t('noSwap'));
+    if (T.inSwap && g.got) {
+      toast(t('gotCard', { n: g.got }));
+      T.got = g.got;
+      setTimeout(() => { T.got = null; if (table === T) drawTable(); }, GOT_MS);
+    }
+  }
+  if (g.news && T.newsNo !== g.news.no) {
+    T.newsNo = g.news.no;
+    toast(g.news.by ? t(g.news.why === 'away' ? 'noSwapAway' : 'noSwapKept', { name: nameOf(g.news.by) }) : t('noSwap', { a: TEAMS[g.news.team] }));
   }
   T.inSwap = !!swapping && swapping.mine !== null;
   if (swapping?.mine !== 'wait') T.choice = null;
@@ -600,22 +618,25 @@ function drawTable() {
     : [t('turnOf', { name })]));
 
   T.over = g.phase === 'over';
+  const seen = !!T.result; // only the first showing is animated
   T.result?.remove();
+  T.result = null;
   if (T.over) {
     const team = g.coop ? g.seats.find(s => s.id === g.winner).team : null, ours = g.coop && g.seats.find(s => s.id === state.you).team === team;
     const w = g.winSets, enough = state.players.filter(p => p.online).length >= MIN_PLAYERS;
     // One group per player, or per team in co-op.
     const groups = g.coop ? Array.from({ length: g.seats.length / 2 }, (_, i) => g.seats.filter(s => s.team === i)) : g.seats.map(s => [s]);
     const winners = groups.find(x => x.some(s => s.id === g.winner)), others = groups.filter(x => x !== winners);
-    T.result = el('.result', { role: 'dialog' },
-      el('.won', {}, el('.winners', {}, side(g, winners)), el('.wonsets', {}, w.map(faceUp))),
+    const spare = winners.flatMap(s => s.sets).filter(n => !w.includes(n));
+    T.result = el('.veil' + (seen ? '.seen' : ''), {}, el('.result', { role: 'dialog' },
+      el('.won', {}, el('.winners', {}, side(g, winners)), el('.wonsets', {}, el('.big', {}, w.map(faceUp)), spare.length > 0 && el('.sets', {}, spare.map(chip)))),
       el('div', {}, el('h2', {}, g.coop ? (ours ? t('yourTeamWins') : t('teamWins', { a: TEAMS[team] })) : g.winner === state.you ? t('youWin') : t('wins', { name: nameOf(g.winner) })),
         el('p.muted', {}, w[0] === 7 ? t('withSeven') : t('withPair', { a: w[0], b: w[1] }))),
       el('.others', {}, others.map(group => el('.other', {}, side(g, group), group.some(s => s.sets.length) ? el('.sets', {}, group.flatMap(s => s.sets).map(chip)) : el('span.muted', {}, t('noSets'))))),
       state.you === state.host
         ? el('.row', {}, el('button.btn.primary', { disabled: !enough, onclick: () => net.send({ t: 'start' }) }, t('again')), el('button.btn', { onclick: () => net.send({ t: 'lobby' }) }, t('backToRoom')))
-        : el('p.muted', {}, t('waitAgain')));
-    T.root.append(T.result);
+        : el('.waiting', {}, el('p.muted', {}, t('waitAgain')), el('button.link', { onclick: leave }, t('leave')))));
+    T.view.append(T.result);
   }
 }
 

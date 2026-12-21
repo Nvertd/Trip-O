@@ -182,7 +182,7 @@ export class Room {
         if (g?.phase === 'swap') {
           const gone = Object.keys(g.swap).filter(id => g.swap[id] === 'wait' && !this.players.find(x => x.id === id)?.online);
           if (!gone.length) return;
-          for (const id of gone) pickSwap(g, id, -1);
+          for (const id of gone) pickSwap(g, id, -1, 'away');
           break;
         }
         if (g?.phase !== 'turn') return;

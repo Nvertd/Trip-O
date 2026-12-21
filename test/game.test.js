@@ -120,6 +120,7 @@ test('co-op: every card dealt, secret swaps, shared sets, always finishes', () =
         const before = g.seats.map(s => [...s.hand]), picks = {};
         assert.equal(reveal(g, g.seats[g.turn].id, { t: 'ask', id: ids[0], end: 'low' }), false, 'no moves during a swap');
         for (const id of Object.keys(g.swap)) {
+          if (g.swap?.[id] !== 'wait') { picks[id] = -1; continue; } // the partner already said no
           const v = viewFor(g, id);
           assert.ok(!('p' in v.swap) && v.seats.every(s => s.id === id || s.hand === undefined));
           const s = g.seats.find(x => x.id === id);
@@ -246,4 +247,19 @@ test('co-op teams: leaving, reloading and random draws', () => {
   say(0, { t: 'mode', coop: false });
   say(0, { t: 'mode', coop: true });
   assert.deepEqual([room.locked, room.teams], [false, {}], 'switching modes starts over');
+});
+
+test('co-op: one no ends the swap at once, and only the partner hears why', () => {
+  const g = newGame(['a', 'b', 'c', 'd'], 0, [0, 1, 0, 1]);
+  const before = g.seats.map(s => [...s.hand]);
+  assert.ok(pickSwap(g, 'a', 3), 'a offers a card');
+  assert.ok(pickSwap(g, 'c', -1), 'c keeps theirs');
+  assert.deepEqual(viewFor(g, 'a').swap.waiting, ['b', 'd'], 'team A is done');
+  assert.deepEqual(viewFor(g, 'a').news, { no: 1, team: 0, by: 'c', why: 'kept' });
+  for (const id of ['b', 'c', 'd']) assert.deepEqual(viewFor(g, id).news, { no: 1, team: 0 });
+  assert.ok(pickSwap(g, 'b', -1));
+  assert.equal(g.phase, 'turn', 'd is not waited for');
+  assert.equal(pickSwap(g, 'd', 0), false);
+  assert.deepEqual(g.seats.map(s => s.hand), before);
+  assert.deepEqual(viewFor(g, 'd').news, { no: 2, team: 1, by: 'b', why: 'kept' });
 });

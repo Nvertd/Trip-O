@@ -215,9 +215,14 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .status small { font-size: 1rem; font-weight: 500; color: var(--muted); margin-left: 8px; }
 .status .btn { min-height: 36px; margin-left: 10px; font-size: .9375rem; }
 
-.result { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; background: var(--surface); border-radius: 18px; padding: 28px 32px; display: grid; gap: 18px; justify-items: center; text-align: center; box-shadow: 0 18px 60px #232b4240; animation: rise .35s var(--ease); width: max-content; max-width: calc(100vw - 32px); }
-.result .won { display: flex; align-items: center; justify-content: center; gap: 22px; --w: 70px; }
-.wonsets { display: flex; gap: 10px; }
+.veil { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px; overflow: auto; background: color-mix(in srgb, var(--bg) 55%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); animation: fade .3s; }
+.veil.seen, .veil.seen .result { animation: none; }
+@keyframes fade { from { opacity: 0; } }
+.waiting { display: grid; justify-items: center; }
+.result { background: var(--surface); border-radius: 18px; padding: 28px 32px; display: grid; gap: 18px; justify-items: center; text-align: center; box-shadow: 0 18px 60px #232b4240; animation: rise .35s var(--ease); width: max-content; max-width: calc(100vw - 32px); }
+.result .won { display: flex; align-items: center; justify-content: center; gap: 16px 24px; flex-wrap: wrap; --w: 84px; }
+.wonsets { display: grid; justify-items: center; gap: 10px; }
+.big { display: flex; gap: 10px; }
 .winners { display: flex; gap: 14px; }
 .person { display: grid; justify-items: center; gap: 6px; min-width: 0; }
 .pname { font-weight: 700; line-height: 1.25; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -232,11 +237,10 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .result .other .pfp .badge { right: -6px; bottom: -3px; }
 .other .badge { width: 14px; height: 14px; line-height: 14px; font-size: .5625rem; border-radius: 4px; }
 .result .row { justify-content: center; }
-@keyframes rise { from { opacity: 0; transform: translate(-50%, -44%); } }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } }
 
 /* ---- Co-op ---- */
-.team0 { --t: #4fb8f0; } .team1 { --t: #ff8f5e; } .team2 { --t: #7ccf6b; }
-.badge { flex: none; width: 20px; height: 20px; border-radius: 6px; background: var(--t); color: #1e1f22; font-weight: 800; font-size: .75rem; line-height: 20px; text-align: center; }
+.badge { flex: none; width: 20px; height: 20px; border-radius: 6px; background: #202225; color: #fff; font-weight: 800; font-size: .75rem; line-height: 20px; text-align: center; }
 .pfp { position: relative; display: block; flex: none; }
 .pfp .badge { position: absolute; right: -7px; bottom: -4px; box-shadow: 0 0 0 2px var(--bg); }
 .board { position: absolute; left: 24px; top: 100%; z-index: 2; display: grid; gap: 5px; max-width: 250px; }
@@ -247,6 +251,10 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .board .badge { width: 18px; height: 18px; line-height: 18px; font-size: .6875rem; border-radius: 5px; }
 .choices { display: inline-flex; gap: 8px; margin-left: 10px; }
 .status .choices .btn { margin: 0; }
+.keep { display: inline-flex; align-items: center; gap: 6px; }
+.keep .icon { color: #f0505a; }
+.keep .icon svg { width: 18px; height: 18px; stroke-width: 3.2; }
+[data-theme="light"] .keep .icon { color: #d02a36; }
 .leaveteam { margin-left: auto; min-height: 32px; font-size: .9375rem; color: var(--muted); }
 .mine .hand .card.chosen { transform: translateY(-14px); }
 .mine .hand .card.chosen .face { box-shadow: inset 0 0 0 3px var(--c); }
@@ -305,7 +313,7 @@ dialog .pairs { display: grid; gap: 8px; }
   .pbox::before { inset: -9px -9px -11px; } /* the same space around the contents on every side */
   .pbox:has(.hand[data-up="0"])::before { bottom: 6px; }
   .result { padding: 22px 18px; }
-  .result .won { gap: 14px; --w: 56px; }
+  .result .won { gap: 14px 18px; --w: 66px; }
   .winners { gap: 10px; }
   .winners .avatar { --s: 52px; }
   .winners .pname { max-width: 84px; font-size: .9375rem; }

@@ -6,11 +6,10 @@
   --bg: #36393f; --surface: #2f3136; --raise: #40444b; --ink: #f0f1f2; --muted: #b9bbbe; --line: #4f545c;
   --solid: #e3e5e8; --on-solid: #202225; --error: #ff9a8c;
   --back: #565c67; --back-mark: #6b727e;
-  --pick: #fbc02d; --on-pick: #202225; --focus: #8ea1ff;
-  /* Card numbers. 6, 7, 10, 11 and 12 are darkened so they read on a pale card. */
-  --face: #f6f7f9;
-  --n1: #9d32a8; --n2: #a85e32; --n3: #325ea8; --n4: #d13f2c; --n5: #bd4081; --n6: #659540;
-  --n7: #96700f; --n8: #427d39; --n9: #8a1935; --n10: #cc7a00; --n11: #8f8a0c; --n12: #2f957a;
+  --pick: #fbc02d; --on-pick: #202225; --turn: #c950e8; --focus: #8ea1ff;
+  /* Card numbers, lightened only where a dark card needs it */
+  --face: #1e1f22; --face-line: #5d6470; --chip: #1e1f22;
+  --n1: #c55ecf; --n2: #c67240; --n3: #5e88cf; --n4: #db6252; --n5: #cb659a; --n6: #81b854; --n7: #bf8d21; --n8: #509845; --n9: #e1587a; --n10: #f0ac24; --n11: #d6cd1e; --n12: #38b08e;
   --cw: clamp(50px, min(9.4vh, 6vw), 84px);   /* middle card width */
   --hw: clamp(50px, min(9.4vh, 7vw), 84px);   /* own hand card width */
   --ease: cubic-bezier(.3, .7, .2, 1);
@@ -21,9 +20,14 @@
   color-scheme: light;
   --bg: #e9edf3; --surface: #fff; --raise: #f6f8fb; --ink: #232b42; --muted: #5a647c; --line: #cbd2de;
   --solid: #232b42; --on-solid: #fff; --error: #a52f10;
-  --back: #8b95a8; --back-mark: #a0a9ba; --pick: #e8a300; --focus: #2f59d9; --face: #fff;
+  --back: #8b95a8; --back-mark: #a0a9ba; --pick: #e8a300; --focus: #2f59d9;
+  --turn: #a02cc4; --face: #fff; --face-line: #cbd2de; --chip: #fff;
+  /* 6, 7, 10, 11 and 12 are darkened so they read on a white card */
+  --n1: #9d32a8; --n2: #a85e32; --n3: #325ea8; --n4: #d13f2c; --n5: #bd4081; --n6: #659540;
+  --n7: #96700f; --n8: #427d39; --n9: #8a1935; --n10: #cc7a00; --n11: #8f8a0c; --n12: #2f957a;
 }
-* { box-sizing: border-box; margin: 0; }
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
 [hidden] { display: none !important; }
 body { min-height: 100dvh; -webkit-tap-highlight-color: transparent; }
 button, input { font: inherit; color: inherit; }
@@ -101,8 +105,9 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 
 .share { display: flex; align-items: center; gap: 20px; }
 .share > div:last-child { display: grid; gap: 8px; }
-.qr { width: 168px; flex: none; background: #fff; border-radius: 12px; overflow: hidden; }
-.qr svg { display: block; fill: #111; }
+.qr { width: 168px; flex: none; }
+.qr svg { display: block; fill: #fff; }
+[data-theme="light"] .qr svg { fill: #111; }
 dialog .qr { width: min(280px, 100%); justify-self: center; }
 
 /* ---- Cards ---- */
@@ -111,12 +116,16 @@ dialog .qr { width: min(280px, 100%); justify-self: center; }
 .card.up .inner { transform: rotateY(180deg); }
 .side { position: absolute; inset: 0; backface-visibility: hidden; border-radius: calc(var(--w) * .13); overflow: hidden; }
 .back { background: var(--back); }
-.back::after { content: ""; position: absolute; left: 32%; top: 50%; width: 36%; aspect-ratio: 1; transform: translateY(-50%); border: calc(var(--w) * .05) solid var(--back-mark); border-radius: 50%; }
+.back::after { /* a triangle, centered by its visual weight */
+  content: ""; position: absolute; left: 50%; top: 50%; width: 38%; aspect-ratio: 1 / .866; transform: translate(-50%, -58%);
+  background: var(--back-mark); clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
 .seat .back::after { display: none; }
-.face { transform: rotateY(180deg); background: var(--face); color: var(--c); box-shadow: inset 0 0 0 1px #cbd2de; text-align: left; }
+.face { transform: rotateY(180deg); background: var(--face); color: var(--c); box-shadow: inset 0 0 0 1px var(--face-line); text-align: left; }
 .face b { position: absolute; left: 11%; top: 5%; font-size: calc(var(--w) * .56); line-height: 1; font-weight: 800; letter-spacing: -.06em; font-variant-numeric: lining-nums; }
-.face .links { position: absolute; left: 11%; bottom: 7%; display: flex; gap: calc(var(--w) * .05); align-items: center; font-weight: 700; font-size: max(11px, calc(var(--w) * .2)); line-height: 1; color: #434956; }
-.face .links span + span::before { content: ""; display: inline-block; width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .7; vertical-align: middle; margin-right: calc(var(--w) * .05); }
+.face .links { position: absolute; left: 11%; bottom: 7%; display: flex; gap: calc(var(--w) * .05); align-items: center; font-weight: 700; font-size: max(11px, calc(var(--w) * .2)); line-height: 1; }
+[data-theme="light"] .face .links { filter: brightness(.8); } /* small text needs a little more contrast on white */
+.face .links span + span::before { content: ""; display: inline-block; width: 3px; height: 3px; border-radius: 50%; background: var(--muted); vertical-align: middle; margin-right: calc(var(--w) * .05); }
 
 /* Anything you can pick right now glows yellow, in the middle and in your hand. */
 .inner { border-radius: calc(var(--w) * .13); }
@@ -142,7 +151,7 @@ dialog .qr { width: min(280px, 100%); justify-self: center; }
 .seat { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); width: 230px; display: grid; justify-items: center; gap: 8px; pointer-events: none; }
 .plate { display: flex; align-items: center; gap: 16px; padding-top: 7px; }
 .avatar { transition: box-shadow .3s; }
-.turn .avatar { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--pick); }
+.turn .avatar { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--turn); }
 .away .avatar, .away .name { opacity: .5; }
 .line { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; margin-top: 4px; }
 .name { font-weight: 700; line-height: 1.25; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -151,7 +160,7 @@ dialog .qr { width: min(280px, 100%); justify-self: center; }
 .ask:hover { background: color-mix(in srgb, var(--pick) 82%, #fff); }
 .sets { display: flex; gap: 4px; flex: none; }
 .sets:empty { display: none; }
-.sets span { height: 22px; min-width: 22px; padding: 0 5px; border-radius: 6px; background: var(--c); color: #fff; font-weight: 800; font-size: .875rem; line-height: 22px; text-align: center; }
+.sets span { height: 22px; min-width: 22px; padding: 0 5px; border-radius: 6px; background: var(--c); color: var(--chip); font-weight: 800; font-size: .875rem; line-height: 22px; text-align: center; }
 .hand { display: flex; justify-content: center; align-items: center; }
 .hand .card { transition: width .35s var(--ease), height .35s var(--ease), margin .35s var(--ease), opacity .3s, transform .3s var(--ease); }
 .hand .card.leave { width: 0; margin: 0; opacity: 0; }

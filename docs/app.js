@@ -79,7 +79,11 @@ function showCard(c, n) { // n = 0 turns it face down
     c.style.setProperty('--c', `var(--n${n})`);
     const l = links(n);
     const foot = el('span.links');
-    foot.append(...l.map(m => el('span', {}, String(m))));
+    foot.append(...l.map(m => {
+      const s = el('span', {}, String(m));
+      s.style.color = `var(--n${m})`; // each link in its own number's color
+      return s;
+    }));
     c.face.replaceChildren(el('b', {}, String(n)), foot);
     c.setAttribute('aria-label', t('cardLabel', { n, links: n === 7 ? t('winsAlone') : t('linkedTo', { a: l.join(', ') }) }));
     if (c.tagName !== 'BUTTON') c.setAttribute('role', 'img');
@@ -274,7 +278,7 @@ const debugTools = () => !state.debug ? null : state.you === state.host
   ? tool(BUG, t('getLog'), () => net.send({ t: 'log' }), '.debugtag')
   : el('span.debugtag', { title: t('debugInfo') }, t('debugOn'));
 
-// Always dark on white with a quiet border, so any phone camera can read it.
+// White on the dark theme, black on the light one, with a quiet border around it.
 function qr() {
   const q = qrcode(0, 'M');
   q.addData(location.href);

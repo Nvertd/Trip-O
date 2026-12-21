@@ -109,6 +109,11 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 
 .share { display: flex; align-items: center; gap: 20px; }
 .share > div:last-child { display: grid; gap: 8px; }
+.qrbtn { display: grid; justify-items: center; gap: 2px; flex: none; border-radius: 12px; padding-bottom: 8px; transition: background .15s; }
+.qrbtn:hover { background: var(--surface); }
+.coderow { display: flex; align-items: center; gap: 6px; }
+.coderow .iconbtn { height: 44px; border-radius: 10px; color: var(--muted); }
+.coderow .iconbtn:hover { color: var(--ink); background: var(--surface); }
 .qr { width: 168px; flex: none; }
 .qr svg { display: block; fill: #fff; }
 [data-theme="light"] .qr svg { fill: #111; }
@@ -294,7 +299,11 @@ dialog .pairs { display: grid; gap: 8px; }
   .mine .hand .card:last-child { width: var(--hw); }
   .status { font-size: 1rem; line-height: 22px; min-height: 40px; }
   .status small { display: block; margin: 0; font-size: .8125rem; line-height: 18px; }
-  .qr { width: 132px; }
+  .qr { width: 124px; }
+  .share { gap: 8px; }
+  .coderow { gap: 0; }
+  .coderow h1 { font-size: 1.875rem; }
+  .coderow .iconbtn { min-width: 38px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } 
   .card.pick .inner { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--pick); } }

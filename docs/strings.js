@@ -17,7 +17,7 @@ const STRINGS = {
     symLow: 'Lowest card in that hand', symHigh: 'Highest card in that hand',
     yourName: 'Your name', namePlaceholder: 'Name', nameRule: 'Letters and numbers only, up to {n}', changePicture: 'Change picture', removePicture: 'Remove picture',
     createRoom: 'Create a room', roomCode: 'Room code', join: 'Join', joinRoom: 'Join room {code}', or: 'or',
-    room: 'Room {code}', copyLink: 'Copy invite link', scanShort: 'Scan to join', qrLabel: 'QR code that opens the invite link for room {code}', copied: 'Link copied', leave: 'Leave', howTo: 'How to play', rulesShort: 'Rules',
+    room: 'Room {code}', copyLink: 'Copy invite link', scanShort: 'Scan to join', clickCopy: 'Click to copy link', copyCode: 'Copy room code', codeCopied: 'Room code copied', qrLabel: 'QR code that opens the invite link for room {code}', copied: 'Link copied', leave: 'Leave', howTo: 'How to play', rulesShort: 'Rules',
     you: 'You', host: 'Host', offline: 'Offline', remove: 'Remove', save: 'Save', cancel: 'Cancel', close: 'Close', profile: 'Your profile',
     needPlayers: 'You need at least 3 players to start.', waitHost: 'Waiting for {name} to start the game.',
     start: 'Start game', openSeat: 'Open seat',

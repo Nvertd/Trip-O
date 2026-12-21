@@ -3,7 +3,7 @@
 const STRINGS = {
   en: {
     tagline: 'Find three of a kind. Remember everything.',
-    tribute: 'An unofficial fan tribute to {game} by Kaya Miyano', credit: 'An unofficial online tribute to {game}, the card game designed by Kaya Miyano and published by Cocktail Games.', creditMore: 'If you enjoy this, buy the original.',
+    tribute: 'An unofficial fan tribute to {game} by Kaya Miyano, made by {maker} with Claude', credit: 'An unofficial online tribute to {game}, the card game designed by Kaya Miyano and published by Cocktail Games.', creditMore: 'If you enjoy this, buy the original.',
     toLight: 'Switch to light mode', toDark: 'Switch to dark mode',
     debug: 'Debug mode', debugWhat: 'What debug mode does', debugOn: 'Debug', getLog: 'Debug log',
     debugInfo: 'Records moves, connections, errors and each player\u2019s browser, without names. Nothing is sent until the host saves the log to GitHub, where it is public.',

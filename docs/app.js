@@ -212,8 +212,8 @@ function editProfile() {
 }
 // Credit to the original game, with its name linking to the publisher's page.
 function credit(key) {
-  const [before, after] = t(key, { game: '\u0000' }).split('\u0000');
-  return el('p.credit', {}, before, el('a', { href: 'https://www.cocktailgames.com/en/game/trio/', target: '_blank', rel: 'noopener' }, 'Trio'), after, key === 'credit' ? ' ' + t('creditMore') : '');
+  const [before, rest] = t(key, { game: '\u0000', maker: '\u0001' }).split('\u0000'), [after, end] = rest.split('\u0001');
+  return el('p.credit', {}, before, el('a', { href: 'https://www.cocktailgames.com/en/game/trio/', target: '_blank', rel: 'noopener' }, 'Trio'), after, end && el('strong', {}, 'Nvertd'), end ?? '', key === 'credit' ? ' ' + t('creditMore') : '');
 }
 function howTo() {
   dialog(el('h2', {}, t('howTo')), el('dl', {}, t('rules').map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))),
@@ -430,7 +430,7 @@ function home(error) {
         ? el('button.btn.primary', { onclick: () => enter(invited, false) }, t('joinRoom', { code: invited }))
         : [el('button.btn.primary', { onclick: () => enter(newCode(), true, wantDebug) }, t('createRoom')), debugSetting(),
            el('form.joinrow', { onsubmit: join }, field, el('button.btn', {}, t('join')))],
-      el('button.link', { onclick: howTo }, t('howTo'))), el('small.muted.build', {}, `build ${BUILD}`))));
+      el('button.btn', { onclick: howTo }, t('howTo'))), el('small.muted.build', {}, `build ${BUILD}`))));
 }
 
 // ---- Lobby -----------------------------------------------------------------
@@ -476,7 +476,7 @@ function lobby() {
   const ready = !coop || state.players.every(p => !p.online || state.teams[p.id] !== undefined);
   const exit = el('button.link.iconbtn', { type: 'button', title: t('leave'), ariaLabel: t('leave'), onclick: leave }, icon(EXIT));
   screen(el('.home.lobby', {}, el('.corner.left', {}, exit), el('.corner', {}, debugTools(),
-    el('button.link.iconbtn', { type: 'button', title: t('howTo'), ariaLabel: t('howTo'), onclick: howTo }, icon(BOOK)),
+    el('button.btn.howto', { type: 'button', onclick: howTo }, t('howTo')),
     el('button.link.iconbtn', { type: 'button', title: t('connInfo'), ariaLabel: t('connInfo'), onclick: connInfo }, icon(SIGNAL)), themeButton()), el('div.homebox', {},
     el('.share', {},
       el('button.qrbtn', { type: 'button', title: t('copyLink'), ariaLabel: t('copyLink'), onclick: copyLink }, qr(), el('small.muted', {}, t('clickCopy'))),

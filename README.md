@@ -1,6 +1,6 @@
 # Trip-O
 
-*An unofficial fan tribute to Trio by Kaya Miyano*
+*An unofficial fan tribute to Trio by Kaya Miyano, made by Nvertd with Claude*
 
 An online card game for 3 to 6 friends. Find three of a kind by flipping cards in the
 middle or revealing the lowest or highest card in anyone's hand. Win with two linked

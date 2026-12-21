@@ -360,3 +360,30 @@ test('co-op: a newcomer can take the team place of someone who left', () => {
   assert.ok(room.teamsReady);
   assert.equal(room.teams.p4, undefined);
 });
+
+test('host: passes to the longest-standing player, and back to the owner on return', () => {
+  let room = new Room({ send() {}, save() {}, later: () => () => {} });
+  const key = i => 'secret-key-number-' + i, join = i => room.join(key(i), { name: 'P' + i, create: i === 0 }), host = () => room.host.name;
+  for (let i = 0; i < 5; i++) join(i);
+  room.offline(key(0));
+  assert.equal(host(), 'P1');
+  room.offline(key(1));
+  assert.equal(host(), 'P2');
+  join(1);
+  assert.equal(host(), 'P1', 'came back to their own place in the order');
+  join(0);
+  assert.equal(host(), 'P0');
+
+  room.offline(key(0)); // a whole game is played without the owner
+  room.message(key(1), { t: 'start' });
+  assert.equal(room.players.length, 4);
+  room = new Room({ send() {}, save() {}, later: () => () => {} }, JSON.parse(JSON.stringify(room.toJSON())));
+  room.message(key(1), { t: 'lobby' });
+  assert.equal(room.join(key(0), { name: 'P0' }), null);
+  assert.equal(host(), 'P0', 'still the owner after joining again, even across a server restart');
+
+  room.offline(key(0));
+  room.message(key(1), { t: 'kick', id: room.players.find(p => p.key === key(0)).id });
+  room.join(key(0), { name: 'P0' });
+  assert.equal(host(), 'P1', 'removing the owner hands the room over');
+});

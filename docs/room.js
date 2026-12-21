@@ -23,6 +23,7 @@ export class Room {
     this.save = save;
     this.later = later ?? ((fn, ms) => { const id = setTimeout(fn, ms); return () => clearTimeout(id); });
     this.players = data?.players ?? []; // key is private to its owner; id is public
+    this.owner = data?.owner ?? this.players[0]?.key ?? null; // who created the room
     this.game = data?.game ?? null;
     this.nextId = data?.nextId ?? 1;
     this.first = data?.first ?? null;
@@ -36,8 +37,8 @@ export class Room {
   }
 
   toJSON() {
-    const { players, game, nextId, first, coop, teams, locked, debug, lines, began } = this;
-    return { players, game, nextId, first, coop, teams, locked, debug, lines, began };
+    const { players, owner, game, nextId, first, coop, teams, locked, debug, lines, began } = this;
+    return { players, owner, game, nextId, first, coop, teams, locked, debug, lines, began };
   }
 
   // Debug mode only. Players appear as p1, p2... and never by name.
@@ -61,7 +62,10 @@ export class Room {
         this.log(away.id + ' replaced');
       }
       p = { key, id: 'p' + this.nextId++ };
-      if (msg.create) this.debug = msg.debug === true;
+      if (msg.create) {
+        this.debug = msg.debug === true;
+        this.owner = key;
+      }
       this.players.push(p);
       this.log(p.id + ' join');
     } else this.log(p.id + ' rejoin');
@@ -87,8 +91,10 @@ export class Room {
     this.push();
   }
 
+  // The owner while they are here. Otherwise whoever has been in the room longest:
+  // players are kept in the order they joined.
   get host() {
-    return this.players.find(p => p.online);
+    return this.players.find(p => p.online && p.key === this.owner) ?? this.players.find(p => p.online);
   }
 
   // Co-op needs pairs: 2 teams for 4 players, 3 teams for 6, otherwise none.
@@ -213,6 +219,7 @@ export class Room {
         const who = this.players.find(x => x.id === msg.id);
         if (!isHost || g || !who || who === p) return;
         this.players = this.players.filter(x => x !== who);
+        if (who.key === this.owner) this.owner = p.key; // removed for good, so the room changes hands
         this.send(who.key, { t: 'error', code: 'removed' });
         this.log('removed ' + who.id);
         break;

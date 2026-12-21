@@ -83,7 +83,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .roster .empty .avatar { background: none; border: 2px dashed var(--line); }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 
-.corner { position: absolute; top: 8px; right: 16px; }
+.corner { position: absolute; top: 8px; right: 16px; display: flex; }
 .corner.left { right: auto; left: 16px; }
 .corner.left svg { transform: scaleX(-1); } /* the arrow points out of the room */
 .lobby { padding-top: 64px; } /* keep the QR code clear of the corner buttons */

@@ -110,6 +110,18 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .qr svg { display: block; fill: #fff; }
 [data-theme="light"] .qr svg { fill: #111; }
 
+.steps { list-style: none; padding: 0; display: grid; gap: 12px; }
+.steps li { display: flex; align-items: center; gap: 12px; color: var(--muted); font-weight: 600; }
+.steps li::before { content: ""; width: 20px; height: 20px; flex: none; border-radius: 50%; border: 2.5px solid var(--line); }
+.steps .done { color: var(--ink); }
+.steps .done::before { content: "\2713"; border-color: #2d9d5f; background: #2d9d5f; color: #fff; font-size: .75rem; line-height: 15px; text-align: center; }
+.steps .now { color: var(--ink); }
+.steps .now::before { border-color: var(--pick) transparent var(--pick) var(--pick); animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+.why { background: var(--surface); border-radius: 10px; padding: 14px; font-weight: 600; }
+details .log { margin-top: 10px; background: var(--surface); }
+summary { cursor: pointer; font-weight: 700; min-height: 32px; }
+
 /* ---- Cards ---- */
 .card { width: var(--w); height: calc(var(--w) * 1.4); perspective: 700px; flex: none; display: block; position: relative; }
 .inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .42s var(--ease); }

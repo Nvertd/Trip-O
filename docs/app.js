@@ -1,5 +1,5 @@
 import { links, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { connect } from './net.js';
+import { connect, trace, VERSION } from './net.js';
 import { t } from './strings.js';
 import { BACKEND, LOG_REPO, LOG_BRANCH } from './config.js';
 import { cleanName, NAME_MAX, MISS_MS, HIT_MS } from './room.js';
@@ -219,11 +219,54 @@ const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b =>
 
 async function enter(room, create, debug) {
   code = room;
-  screen(el('.home', {}, el('div', {}, el('h2', {}, t('connecting')), el('div', {}, el('button.btn', { onclick: () => quit() }, t('cancel'))))));
+  Object.assign(trace, { lines: [], stage: 0, tries: 0, began: Date.now(), onChange: null });
+  connecting(create);
   const key = await keyReady;
   if (code !== room) return;
   net?.close();
   net = connect({ code, key, create, debug, profile, onMessage, onStatus: s => { if (s === 'lost' && state) toast(t('reconnecting')); } });
+}
+// ---- Connection status and report ------------------------------------------
+const inApp = () => (navigator.userAgent.match(/\b(Line|FBAN|FBAV|Instagram|MicroMessenger|Discord|Telegram)\b/i) ?? [])[1] ?? (/; wv\)/.test(navigator.userAgent) ? 'app webview' : 'none');
+const reportText = () => [
+  `Trip-O connection report`,
+  `version ${VERSION}, ${BACKEND}, ${new Date().toISOString()}`,
+  `room ${code}, ${state ? 'joined' : 'not joined, reached step ' + trace.stage + ' of 4'}, attempts ${trace.tries}`,
+  `online ${navigator.onLine}, network ${navigator.connection?.type ?? navigator.connection?.effectiveType ?? 'unknown'}, in-app browser ${inApp()}, WebRTC ${'RTCPeerConnection' in window}`,
+  navigator.userAgent, '', ...trace.lines].join('\n');
+async function copyReport() {
+  try { await navigator.clipboard.writeText(reportText()); toast(t('reportCopied')); } catch { prompt(t('copyReport'), reportText()); }
+}
+function connInfo() {
+  dialog(el('h2', {}, t('connInfo')), el('p', {}, t('connIntro')), el('pre.log', { tabIndex: 0 }, reportText()), el('p.muted', {}, t('reportNote')),
+    close => el('.row', {}, el('button.btn.primary', { onclick: copyReport }, t('copyReport')), el('button.btn', { onclick: close }, t('close'))));
+}
+function connecting(create) {
+  const direct = BACKEND !== 'cloudflare', began = Date.now();
+  const names = direct ? (create ? ['step1'] : ['step1', 'step2', 'step3', 'step4']) : ['stepServer', 'step4'];
+  const steps = names.map(k => el('li', {}, t(k)));
+  const why = el('p.why', { role: 'status', hidden: true }), tries = el('p.muted', { hidden: true });
+  const log = el('pre.log', { tabIndex: 0 });
+  const more = el('details', { hidden: true }, el('summary', {}, t('details')), log);
+  const copy = el('button.btn', { onclick: copyReport, hidden: true }, t('copyReport'));
+  screen(el('.home', {}, el('div.homebox', {}, el('h2', {}, t('connecting')), el('ol.steps', {}, steps), why, tries, more,
+    el('.row', {}, copy, el('button.btn', { onclick: () => quit() }, t('cancel'))), el('small.muted', {}, `v${VERSION}`))));
+  let best = 0; // the furthest any attempt got says most about the cause
+  const paint = () => {
+    if (!log.isConnected) { clearInterval(tick); trace.onChange = null; return; }
+    best = Math.max(best, trace.stage);
+    const done = direct ? trace.stage : trace.stage >= 3 ? trace.stage - 2 : 0;
+    steps.forEach((s, i) => { s.className = i < done ? 'done' : i === done ? 'now' : ''; });
+    const slow = Date.now() - began > 8000 || trace.tries > 1;
+    for (const e of [why, more, copy, tries]) e.hidden = !slow;
+    if (!slow) return;
+    why.textContent = t('slow') + ' ' + t(direct ? 'why' + Math.min(best, 3) : best < 3 ? 'whyServer' : 'why3');
+    tries.textContent = t('attempt', { n: Math.max(1, trace.tries) });
+    if (log.textContent !== trace.lines.join('\n')) log.textContent = trace.lines.join('\n');
+  };
+  const tick = setInterval(paint, 1000);
+  trace.onChange = () => queueMicrotask(paint);
+  paint();
 }
 function onMessage(msg) {
   if (msg.t === 'error') {
@@ -274,7 +317,7 @@ function debugSetting() {
 }
 function showLog(lines) {
   const file = `${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}-${code}.txt`;
-  const text = [`Trip-O debug log`, `room ${code}, ${BACKEND}, saved ${new Date().toISOString()}`, '', ...lines, ''].join('\n');
+  const text = [`Trip-O debug log`, `room ${code}, ${BACKEND}, saved ${new Date().toISOString()}`, '', ...lines, '', 'connections', ...trace.lines, ''].join('\n');
   const base = `https://github.com/${LOG_REPO}`;
   const direct = `${base}/new/${LOG_BRANCH}?filename=${encodeURIComponent('logs/' + file)}&value=${encodeURIComponent(text)}`;
   const fits = direct.length < 7500; // GitHub refuses longer addresses
@@ -364,7 +407,7 @@ function lobby() {
   const ready = !coop || state.players.every(p => !p.online || state.teams[p.id] !== undefined);
   screen(el('.home.lobby', {}, el('.corner', {}, themeButton()), el('div.homebox', {},
     el('.share', {}, qr(), el('div', {}, el('h1', {}, code), el('p.muted', {}, t('scanShort')))),
-    el('.row', {}, el('button.btn', { onclick: copyLink }, t('copyLink')), el('button.link', { onclick: howTo }, t('howTo')), el('button.link', { onclick: leave }, t('leave')), debugTools()),
+    el('.row', {}, el('button.btn', { onclick: copyLink }, t('copyLink')), el('button.link', { onclick: howTo }, t('howTo')), el('button.link', { onclick: leave }, t('leave')), el('button.link', { onclick: connInfo }, t('connInfo')), debugTools()),
     el('ul.roster', {}, rows),
     modePicker(host, online),
     host && el('button.btn.primary', { disabled: online < MIN_PLAYERS || !ready, onclick: () => net.send({ t: 'start' }) }, t('start')),

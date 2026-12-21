@@ -4,6 +4,54 @@
 import { BACKEND, WORKER_URL, PEER_OPTIONS } from './config.js';
 import { Room } from './room.js';
 
+// Raise this whenever the messages between players change.
+export const VERSION = 15;
+
+// ---- Connection report -----------------------------------------------------
+// A plain list of what happened while connecting. It never contains names, keys
+// or network addresses, so it is safe to paste into a chat.
+export const trace = { lines: [], stage: 0, tries: 0, onChange: null, began: Date.now() };
+function note(text) {
+  trace.lines.push(`${((Date.now() - trace.began) / 1000).toFixed(1)}s ${text}`);
+  if (trace.lines.length > 120) trace.lines.shift();
+  trace.onChange?.();
+}
+// How far this attempt got: 0 nothing, 1 matchmaking reached, 2 room answered,
+// 3 connected to the room, 4 joined.
+function stage(n) {
+  trace.stage = n;
+  trace.onChange?.();
+}
+const kinds = set => [...set].sort().join('+') || 'none';
+// Follow one direct connection. Route kinds: host = same network, srflx = through
+// a router, relay = through a relay server.
+function watch(conn, who, onAnswer) {
+  const pc = conn.peerConnection;
+  if (!pc) return note(`${who}: no WebRTC connection object`);
+  const local = new Set(), errors = new Set();
+  pc.addEventListener('icecandidate', e => { if (e.candidate?.type) local.add(e.candidate.type); });
+  pc.addEventListener('icecandidateerror', e => {
+    const key = `${(e.url || '').split('?')[0]} code ${e.errorCode}`;
+    if (!errors.has(key) && errors.size < 6) { errors.add(key); note(`${who}: route server problem ${key}`); }
+  });
+  pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && note(`${who}: own routes ${kinds(local)}`));
+  pc.addEventListener('signalingstatechange', () => {
+    if (pc.signalingState === 'stable' && pc.remoteDescription) { note(`${who}: other side answered`); onAnswer?.(); }
+  });
+  pc.addEventListener('iceconnectionstatechange', async () => {
+    const s = pc.iceConnectionState;
+    note(`${who}: route ${s}`);
+    if (s !== 'connected' && s !== 'failed') return;
+    try {
+      const all = [...(await pc.getStats()).values()], remote = new Set(all.filter(x => x.type === 'remote-candidate').map(x => x.candidateType));
+      const pair = all.find(x => x.type === 'candidate-pair' && x.state === 'succeeded' && (x.nominated || x.selected));
+      const kind = id => all.find(x => x.id === id)?.candidateType;
+      note(pair ? `${who}: using ${kind(pair.localCandidateId)} to ${kind(pair.remoteCandidateId)}` : `${who}: tried own ${kinds(local)} against their ${kinds(remote)}`);
+    } catch {}
+  });
+  conn.on('error', e => note(`${who}: connection error ${e.type || e.message}`));
+}
+
 const PREFIX = 'trip-o-room-v1-';
 const PING_MS = 4000;
 const DEAD_MS = 20000;
@@ -41,7 +89,7 @@ const hostedHere = ({ code, key }) => readSnapshot(code)?.players?.[0]?.key === 
 // ---- GitHub Pages: this browser is the referee -----------------------------
 function asPeerHost({ code, key, profile, create, debug, onMessage, onStatus }) {
   const conns = new Map(); // player key -> connection
-  let peer, room, closed = false;
+  let peer, room, closed = false, guests = 0;
 
   const room_ = () => {
     const saved = create ? null : readSnapshot(code);
@@ -69,21 +117,29 @@ function asPeerHost({ code, key, profile, create, debug, onMessage, onStatus }) 
   const open = () => {
     peer = new window.Peer(PREFIX + code, PEER_OPTIONS);
     peer.on('open', () => {
+      note('host: matchmaking reached, room open');
       room ??= room_();
       onStatus('open');
     });
     peer.on('connection', c => {
       c.seen = Date.now();
+      const who = 'guest ' + ++guests;
+      note(`${who}: trying to join`);
+      watch(c, who);
+      c.on('open', () => note(`${who}: connected`));
+      c.on('close', () => note(`${who}: closed`));
       c.on('data', msg => {
         c.seen = Date.now();
         if (msg?.t === 'ping') return c.send({ t: 'pong' });
         if (msg?.t === 'hello') {
           const k = msg.key;
           if (k === key || typeof k !== 'string') return;
+          if (msg.v !== undefined && msg.v !== VERSION) note(`${who}: different version ${msg.v}, mine is ${VERSION}`);
           const old = conns.get(k);
           conns.set(k, c);
           c.playerKey = k;
           const err = room.join(k, { ...msg, create: false });
+          note(`${who}: ${err ? 'refused, ' + err : 'joined'}`);
           if (err) { conns.delete(k); c.playerKey = null; c.send({ t: 'error', code: err }); }
           if (old && old !== c) old.close();
         } else if (c.playerKey) room.message(c.playerKey, msg);
@@ -91,10 +147,12 @@ function asPeerHost({ code, key, profile, create, debug, onMessage, onStatus }) 
       c.on('close', () => drop(c));
       c.on('error', () => drop(c));
     });
+    peer.on('disconnected', () => closed || note('host: lost matchmaking, new players cannot join until it is back'));
     // Existing games keep running if only the matchmaking service drops.
     peer.on('disconnected', () => later(() => !closed && !peer.destroyed && peer.reconnect(), RETRY_MS));
     peer.on('error', e => {
       if (closed) return;
+      note(`host: ${e.type}`);
       if (e.type === 'unavailable-id' && create && !room) return onMessage({ t: 'error', code: 'taken' });
       if (!room) { // after a reload the old id can take a moment to free up
         onStatus('lost');
@@ -134,20 +192,35 @@ function asPeerGuest({ code, key, profile, onMessage, onStatus }) {
   const open = () => {
     if (closed) return;
     seen = Date.now();
+    trace.tries++;
+    stage(0);
+    note(`attempt ${trace.tries}`);
     const mine = peer = new window.Peer(PEER_OPTIONS);
     const guard = fn => arg => { if (mine === peer) fn(arg); };
     peer.on('open', guard(() => {
+      note('matchmaking reached');
+      stage(1);
       conn = peer.connect(PREFIX + code, { reliable: true });
-      conn.on('open', guard(() => conn.send({ t: 'hello', key, ...profile() })));
+      watch(conn, 'room', guard(() => trace.stage < 2 && stage(2)));
+      conn.on('open', guard(() => {
+        note('room: connected');
+        stage(3);
+        conn.send({ t: 'hello', key, v: VERSION, ...profile() });
+      }));
       conn.on('data', guard(msg => {
         seen = Date.now();
         if (msg.t === 'pong') return;
-        if (msg.t === 'state') { joined = true; onStatus('open'); }
+        if (msg.t === 'state') {
+          if (trace.stage !== 4) { note('joined'); stage(4); }
+          joined = true;
+          onStatus('open');
+        }
         onMessage(msg);
       }));
-      conn.on('close', guard(again));
+      conn.on('close', guard(() => { note('room: closed'); again(); }));
     }));
     peer.on('error', guard(e => {
+      note(`problem: ${e.type}`);
       if (e.type === 'peer-unavailable' && !joined) return onMessage({ t: 'error', code: 'missing' });
       if (e.type !== 'disconnected' && !conn?.open) again();
     }));
@@ -156,7 +229,7 @@ function asPeerGuest({ code, key, profile, onMessage, onStatus }) {
 
   const stopBeat = every(() => {
     if (conn?.open) conn.send({ t: 'ping' });
-    if (Date.now() - seen > DEAD_MS) again();
+    if (Date.now() - seen > DEAD_MS) { note(`no reply for ${DEAD_MS / 1000}s, starting over`); again(); }
   }, PING_MS);
 
   return {
@@ -185,17 +258,22 @@ function viaWorker({ code, key, profile, create, debug, onMessage, onStatus }) {
   const open = () => {
     if (closed) return;
     seen = Date.now();
+    trace.tries++;
+    stage(0);
+    note(`attempt ${trace.tries}`);
     const mine = ws = new WebSocket(url);
-    ws.onopen = () => mine.send(JSON.stringify({ t: 'hello', key, create, debug, ...profile() }));
+    ws.onopen = () => { note('server reached'); stage(3); mine.send(JSON.stringify({ t: 'hello', key, create, debug, v: VERSION, ...profile() })); };
     ws.onmessage = e => {
       if (mine !== ws) return;
       seen = Date.now();
       if (e.data === 'pong') return;
       const msg = JSON.parse(e.data);
-      if (msg.t === 'state') { create = false; onStatus('open'); }
+      if (msg.t === 'state') {
+        if (trace.stage !== 4) { note('joined'); stage(4); }
+        create = false; onStatus('open'); }
       onMessage(msg);
     };
-    ws.onclose = () => mine === ws && again();
+    ws.onclose = e => { if (mine === ws) { note(`server connection closed, code ${e.code}`); again(); } };
   };
   open();
 

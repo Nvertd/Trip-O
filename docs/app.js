@@ -2,7 +2,7 @@ import { links, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { connect } from './net.js';
 import { t } from './strings.js';
 import { BACKEND, LOG_REPO, LOG_BRANCH } from './config.js';
-import { cleanName, NAME_MAX } from './room.js';
+import { cleanName, NAME_MAX, MISS_MS, HIT_MS } from './room.js';
 import qrcode from './vendor/qrcode.js';
 
 const $app = document.getElementById('app');
@@ -41,7 +41,7 @@ const icon = path => {
 };
 // An arrow meeting a line: the bottom or the top of the hand.
 const LOW = '<path d="M12 4v11M7 10.5l5 5 5-5M5 20.5h14"/>', HIGH = '<path d="M12 20V9M7 13.5l5-5 5 5M5 3.5h14"/>';
-const PEOPLE = '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2M20 14v2M14 20h2M18 18h2v2"/>', BOOK = '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.300c-.7.4-1 .9-1 1.700M12 17v.01"/>';
+const BOOK = '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.300c-.7.4-1 .9-1 1.700M12 17v.01"/>';
 const EXIT = '<path d="M14 4H6v16h8M11 12h10M17.5 8.5 21 12l-3.5 3.5"/>', BUG = '<path d="M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM4 8l4 2M20 8l-4 2M3.5 13H8M16 13h4.500M4 19l4-2M20 19l-4-2"/>';
 // Words on wide screens, icons on phones.
 const tool = (path, label, onclick, cls = '') => el('button.link.tool' + cls, { onclick, title: label, ariaLabel: label }, icon(path), el('span.word', {}, label));
@@ -92,6 +92,17 @@ function showCard(c, n) { // n = 0 turns it face down
     c.removeAttribute('aria-label');
     c.removeAttribute('role');
   }
+}
+// A border that drains away while revealed cards wait to go back or be collected.
+function countdown(c, ms) {
+  if (!ms) { c.ring?.remove(); c.ring = null; }
+  else if (!c.ring) {
+    c.ring = el('span.countdown', { ariaHidden: 'true' });
+    c.ring.innerHTML = '<svg><rect pathLength="1"/></svg>';
+    c.ring.style.setProperty('--ms', ms + 'ms');
+    c.append(c.ring);
+  }
+  c.classList.toggle('timed', !!ms);
 }
 const faceUp = n => { const c = makeCard(); showCard(c, n); return c; };
 
@@ -290,8 +301,6 @@ function qr() {
   box.innerHTML = `<svg viewBox="0 0 ${n + 8} ${n + 8}" shape-rendering="crispEdges"><path d="${d}"/></svg>`;
   return box;
 }
-const invite = () => dialog(el('h2', {}, t('scan', { code })), qr(), close => el('.row', {},
-  el('button.btn.primary', { onclick: copyLink }, t('copyLink')), el('button.btn', { onclick: close }, t('close'))));
 
 const screen = node => { table = null; $app.replaceChildren(node); };
 
@@ -380,19 +389,19 @@ function buildTable(g) {
   });
 
   T.view = el('.game', {},
-    el('header.top', {}, T.self, el('span.roomcode', {}, t('room', { code })), T.debug = el('span'),
-      tool(PEOPLE, t('invite'), invite), tool(BOOK, t('rulesShort'), howTo), tool(EXIT, t('leave'), leave)),
+    el('header.top', {}, T.self, T.debug = el('span'),
+      tool(BOOK, t('rulesShort'), howTo), tool(EXIT, t('leave'), leave)),
     T.root, T.mine);
   T.root.previousSibling.append(themeButton());
   screen(T.view);
   return T;
 }
 
-function updateHand(S, s, can) {
+function updateHand(S, s, can, wait) {
   // Collected cards always leave from the ends that were showing.
   if (s.count < S.cards.length && S.cards.length - s.count === S.lo + S.hi) {
     const out = [...S.cards.splice(0, S.lo), ...S.cards.splice(S.cards.length - S.hi, S.hi)];
-    out.forEach(c => { c.classList.add('leave'); setTimeout(() => c.remove(), 350); });
+    out.forEach(c => { countdown(c, 0); c.classList.add('leave'); setTimeout(() => c.remove(), 350); });
   } else if (s.count !== S.cards.length) {
     S.cards = Array.from({ length: s.count }, () => makeCard(S.mine ? 'button' : 'div'));
     S.hand.replaceChildren(...S.cards);
@@ -404,6 +413,7 @@ function updateHand(S, s, can) {
     const fromEnd = i - (s.count - S.hi), out = i < S.lo || fromEnd >= 0;
     showCard(c, s.hand ? s.hand[i] : i < S.lo ? s.low[i] : fromEnd >= 0 ? s.high[fromEnd] : 0);
     c.classList.toggle('out', out);
+    countdown(c, out && wait);
     if (!S.mine) return;
     // Yours to reveal: the lowest and highest cards still hidden.
     const end = i === S.lo ? 'low' : i === s.count - S.hi - 1 ? 'high' : null, pick = !!(can && end);
@@ -418,6 +428,7 @@ function drawTable() {
   const redeal = table && g.phase !== 'over' && table.over;
   if (!table || table.sig !== sig || redeal) table = buildTable(g);
   const T = table, myTurn = g.phase === 'turn' && g.turn === state.you;
+  const wait = g.phase === 'miss' ? MISS_MS : g.phase === 'hit' ? HIT_MS : 0;
   T.debug.replaceChildren(debugTools() ?? '');
 
   T.middle.classList.toggle('live', myTurn);
@@ -425,6 +436,7 @@ function drawTable() {
     const n = g.middle[i];
     c.classList.toggle('gone', n === null);
     if (n !== null) showCard(c, n);
+    countdown(c, n > 0 && wait);
     c.classList.toggle('pick', myTurn && n === 0);
     c.disabled = !myTurn || n !== 0;
     if (n === 0) c.setAttribute('aria-label', t('middleCard', { i: i + 1 }));
@@ -442,7 +454,7 @@ function drawTable() {
       b.title = b.ariaLabel = t(key, { name: p.name });
     }
     if (S.sets.childElementCount !== s.sets.length) S.sets.replaceChildren(...s.sets.map(n => { const c = el('span', {}, String(n)); c.style.setProperty('--c', `var(--n${n})`); return c; }));
-    updateHand(S, s, can);
+    updateHand(S, s, can, wait);
   }
 
   const name = nameOf(g.turn), n = g.shown[0], away = !state.players.find(p => p.id === g.turn)?.online;

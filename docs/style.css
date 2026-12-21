@@ -5,7 +5,7 @@
   color-scheme: dark;
   --bg: #36393f; --surface: #2f3136; --raise: #40444b; --ink: #f0f1f2; --muted: #b9bbbe; --line: #4f545c;
   --solid: #e3e5e8; --on-solid: #202225; --error: #ff9a8c;
-  --back: #565c67; --back-mark: #6b727e;
+  --back: #565c67; --back-mark: #3d424b;
   --pick: #fbc02d; --on-pick: #202225; --turn: #c950e8; --focus: #8ea1ff;
   /* Card numbers, lightened only where a dark card needs it */
   --face: #1e1f22; --face-line: #5d6470; --chip: #1e1f22;
@@ -20,7 +20,7 @@
   color-scheme: light;
   --bg: #e9edf3; --surface: #fff; --raise: #f6f8fb; --ink: #232b42; --muted: #5a647c; --line: #cbd2de;
   --solid: #232b42; --on-solid: #fff; --error: #a52f10;
-  --back: #8b95a8; --back-mark: #a0a9ba; --pick: #e8a300; --focus: #2f59d9;
+  --back: #8b95a8; --back-mark: #667186; --pick: #e8a300; --focus: #2f59d9;
   --turn: #a02cc4; --face: #fff; --face-line: #cbd2de; --chip: #fff;
   /* 6, 7, 10, 11 and 12 are darkened so they read on a white card */
   --n1: #9d32a8; --n2: #a85e32; --n3: #325ea8; --n4: #d13f2c; --n5: #bd4081; --n6: #659540;
@@ -108,7 +108,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .qr { width: 168px; flex: none; }
 .qr svg { display: block; fill: #fff; }
 [data-theme="light"] .qr svg { fill: #111; }
-dialog .qr { width: min(280px, 100%); justify-self: center; }
 
 /* ---- Cards ---- */
 .card { width: var(--w); height: calc(var(--w) * 1.4); perspective: 700px; flex: none; display: block; position: relative; }
@@ -117,7 +116,7 @@ dialog .qr { width: min(280px, 100%); justify-self: center; }
 .side { position: absolute; inset: 0; backface-visibility: hidden; border-radius: calc(var(--w) * .13); overflow: hidden; }
 .back { background: var(--back); }
 .back::after { /* a triangle, centered by its visual weight */
-  content: ""; position: absolute; left: 50%; top: 50%; width: 38%; aspect-ratio: 1 / .866; transform: translate(-50%, -58%);
+  content: ""; position: absolute; left: 50%; top: 50%; width: 60%; aspect-ratio: 1 / .866; transform: translate(-50%, -58%);
   background: var(--back-mark); clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 .seat .back::after { display: none; }
@@ -126,6 +125,13 @@ dialog .qr { width: min(280px, 100%); justify-self: center; }
 .face .links { position: absolute; left: 11%; bottom: 7%; display: flex; gap: calc(var(--w) * .05); align-items: center; font-weight: 700; font-size: max(11px, calc(var(--w) * .2)); line-height: 1; }
 [data-theme="light"] .face .links { filter: brightness(.8); } /* small text needs a little more contrast on white */
 .face .links span + span::before { content: ""; display: inline-block; width: 3px; height: 3px; border-radius: 50%; background: var(--muted); vertical-align: middle; margin-right: calc(var(--w) * .05); }
+
+/* Time left before revealed cards go back or are collected. */
+.card.timed { z-index: 3; }
+.countdown { position: absolute; left: -5px; top: -5px; width: calc(var(--w) + 10px); height: calc(var(--w) * 1.4 + 10px); pointer-events: none; }
+.countdown svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.countdown rect { x: 1.5px; y: 1.5px; width: calc(100% - 3px); height: calc(100% - 3px); rx: calc(var(--w) * .13 + 3px); fill: none; stroke: var(--ink); stroke-width: 3px; stroke-dasharray: 1; animation: drain var(--ms) linear forwards; }
+@keyframes drain { to { stroke-dashoffset: -1; } }
 
 /* Anything you can pick right now glows yellow, in the middle and in your hand. */
 .inner { border-radius: calc(var(--w) * .13); }
@@ -136,10 +142,9 @@ dialog .qr { width: min(280px, 100%); justify-self: center; }
 /* ---- Table ---- */
 .game { height: 100dvh; min-height: 600px; display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: minmax(0, 1fr); overflow: hidden; }
 .top { display: flex; align-items: center; gap: 6px 18px; padding: 10px 20px; }
-.self { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.self { display: flex; align-items: center; gap: 12px; min-width: 0; margin-right: auto; }
 .self .avatar { --s: 40px; }
 .selfbtn { display: flex; align-items: center; gap: 16px; padding: 7px; min-width: 0; }
-.roomcode { margin-right: auto; color: var(--muted); font-weight: 600; }
 .tool .icon { display: none; }
 .table { position: relative; width: 100%; max-width: 1360px; margin: 0 auto; min-height: 0; }
 .middle { position: absolute; left: 50%; top: 53%; transform: translate(-50%, -50%); display: grid; grid-template-columns: repeat(var(--cols), var(--cw)); gap: 18px; --w: var(--cw); }
@@ -199,11 +204,10 @@ dialog .pairs { display: grid; gap: 8px; }
   /* Rows never shrink below their content, so nothing overlaps. Very short screens scroll. */
   .game { height: auto; min-height: 100dvh; grid-template-rows: auto minmax(min-content, 1fr) auto; overflow: visible; overflow-x: clip; }
   .top { padding: 4px 8px; gap: 0; }
-  .top .self { margin-right: auto; }
   .self { gap: 8px; }
   .self .avatar { --s: 32px; }
   .selfbtn { gap: 11px; }
-  .roomcode, .tool .word { display: none; }
+  .tool .word { display: none; }
   .tool, .top .iconbtn { width: 36px; min-width: 36px; padding: 0; display: grid; place-items: center; flex: none; }
   .tool .icon { display: grid; }
   .table { display: flex; flex-wrap: wrap; justify-content: center; align-content: space-evenly; gap: 10px 0; padding: 4px; }

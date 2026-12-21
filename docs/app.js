@@ -425,16 +425,16 @@ function home(error) {
     err.textContent = t('err_code');
     err.hidden = false;
   };
-  screen(el('.home', {}, el('.corner', {}, themeButton()), el('div.homebox', {},
+  screen(el('.home', {}, el('.corner', {}, themeButton()), el('div.homebox.split', {},
     el('.brand', {}, el('.fan', { ariaHidden: 'true' }, [2, 5, 9].map(faceUp)), el('h1', {}, 'Trip-O'), credit('tribute'), el('p', {}, t('tagline'))),
-    profileFields(draft), err,
+    el('.setup', {}, profileFields(draft), err,
     el('.actions', {},
       last && last !== invited && el('button.btn.primary', { onclick: () => enter(last, false) }, t('backTo', { code: last })),
       invited
         ? el('button.btn.primary', { onclick: () => enter(invited, false) }, t('joinRoom', { code: invited }))
         : [el('button.btn' + (last ? '' : '.primary'), { onclick: () => enter(newCode(), true, wantDebug) }, t('createRoom')), debugSetting(),
            el('form.joinrow', { onsubmit: join }, field, el('button.btn', {}, t('join')))],
-      el('button.btn', { onclick: howTo }, t('howTo'))), el('small.muted.build', {}, `build ${BUILD}`))));
+      el('button.btn', { onclick: howTo }, t('howTo'))), el('small.muted.build', {}, `build ${BUILD}`)))));
 }
 
 // ---- Lobby -----------------------------------------------------------------

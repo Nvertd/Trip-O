@@ -306,6 +306,17 @@ dialog .pairs { display: grid; gap: 8px; }
 .toast { white-space: pre-line; position: fixed; left: 50%; top: 14px; transform: translate(-50%, calc(-100% - 24px)); visibility: hidden; width: max-content; text-align: center; background: var(--solid); color: var(--on-solid); font-weight: 600; padding: 10px 18px; border-radius: 10px; transition: transform .18s var(--ease), visibility .18s; /* leaves quickly, so the next can follow */ z-index: 20; max-width: calc(100vw - 32px); }
 .toast.show { transform: translate(-50%, 0); visibility: visible; transition-duration: .3s; }
 
+/* ---- Wide screens: the home page in two halves ---- */
+.setup { display: grid; gap: 28px; }
+@media (min-width: 861px) {
+  .homebox.split { width: min(100%, 980px); grid-template-columns: minmax(0, 1fr) 380px; align-items: center; gap: 80px; }
+  .split .brand { gap: 14px; }
+  .split .brand .fan { height: 154px; margin-bottom: 22px; --w: 110px; }
+  .split .brand .fan .card { margin-right: 12px; }
+  .split .brand h1 { font-size: 4.5rem; }
+  .split .brand p { font-size: 1.0625rem; }
+}
+
 /* ---- Short windows, such as small laptops: smaller pictures so players fit ---- */
 @media (min-width: 861px) and (max-height: 719px) {
   .table { --half: 70px; }

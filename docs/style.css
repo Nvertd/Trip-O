@@ -204,7 +204,10 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .seat .hand .card.pick { margin: 0 5px; pointer-events: auto; }
 .seat .hand .card.pick::before { content: ""; position: absolute; inset: -8px -5px -14px; } /* larger touch area */
 .seat .hand .card.pick .inner { animation-name: readysmall; }
-.seat .hand .card.pick .back::after { content: attr(data-sign); display: grid; place-items: center; inset: 0; width: auto; aspect-ratio: auto; transform: none; clip-path: none; background: none; color: var(--ink); font-weight: 700; font-size: 1.25rem; line-height: 1; }
+.seat .hand .pick .back::after, .seat .hand .counts .back::after { content: attr(data-sign); display: grid; place-items: center; inset: 0; width: auto; aspect-ratio: auto; transform: none; clip-path: none; background: none; color: var(--ink); font-weight: 700; font-size: 1.25rem; line-height: 1; }
+.seat .hand .counts .back::after { font-weight: 800; font-size: 1rem; }
+.flying { position: fixed; left: 0; top: 0; width: 46px; height: 64px; z-index: 9; pointer-events: none; --w: 46px; }
+.flying .side { box-shadow: 0 0 0 1.5px var(--face-line), 0 8px 22px #0007; }
 @keyframes readysmall { 0%, 100% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--pick); } 50% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px color-mix(in srgb, var(--pick) 65%, var(--bg)); } }
 
 .mine { display: grid; justify-items: center; gap: 14px; padding: 10px 16px max(18px, env(safe-area-inset-bottom)); }
@@ -332,6 +335,10 @@ dialog .pairs { display: grid; gap: 8px; }
   .n4 .seat .hand:not([data-up="0"]):not([data-up="1"]) .card:not(.up):not(.pick), .n6 .seat .hand:not([data-up="0"]):not([data-up="1"]) .card:not(.up):not(.pick) { --w: 0px; margin: 0; visibility: hidden; }
   .n4 .seat .hand:not([data-up="0"]):not([data-up="1"]) .card.pick, .n6 .seat .hand:not([data-up="0"]):not([data-up="1"]) .card.pick { margin: 0 3px; }
   .n4 .seat .hand:not([data-up="0"]):not([data-up="1"]) .card.up, .n6 .seat .hand:not([data-up="0"]):not([data-up="1"]) .card.up { margin: 0 1px; }
+  .n4 .seat .hand[data-picks="0"][data-up] .card.counts:not(.up):not(.pick), .n6 .seat .hand[data-picks="0"][data-up] .card.counts:not(.up):not(.pick) { --w: var(--mini); visibility: visible; margin-left: calc(var(--step) - var(--mini)); }
+  .flying { width: 30px; height: 42px; --w: 30px; }
+  .n4 .seat .hand:not([data-picks="0"]):not([data-up="0"]) .counts .back::after, .n6 .seat .hand:not([data-picks="0"]):not([data-up="0"]) .counts .back::after { content: none; } /* no room */
+  .seat .hand .counts .back::after { font-size: .875rem; }
   .n3 .seat .hand, .n5 .seat .hand { --cell: min(50vw, 230px); }
   .mine { padding: 6px 8px max(8px, env(safe-area-inset-bottom)); gap: 4px; }
   .mine .hand { gap: 0; max-width: 100%; }

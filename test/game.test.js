@@ -263,3 +263,11 @@ test('co-op: one no ends the swap at once, and only the partner hears why', () =
   assert.deepEqual(g.seats.map(s => s.hand), before);
   assert.deepEqual(viewFor(g, 'd').news, { no: 2, team: 1, by: 'b', why: 'kept' });
 });
+
+test('co-op: everyone learns which teams swapped, nobody learns which cards', () => {
+  const g = newGame(['a', 'b', 'c', 'd'], 0, [0, 1, 0, 1]);
+  pickSwap(g, 'a', 0); pickSwap(g, 'c', 0); pickSwap(g, 'b', -1);
+  for (const id of ['a', 'b', 'c', 'd']) assert.deepEqual(viewFor(g, id).swapped, [0]);
+  assert.equal(viewFor(g, 'b').got, null);
+  assert.equal(viewFor(g, 'a').got, g.seats[0].got);
+});

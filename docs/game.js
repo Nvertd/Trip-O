@@ -23,7 +23,7 @@ export function newGame(ids, first = 0, teams = null) {
   const seats = ids.map((id, i) => ({
     id, team: teams ? teams[i] : null, got: null, hand: deck.splice(0, size).sort((a, b) => a - b), lo: 0, hi: 0, sets: [],
   }));
-  const g = { seats, middle: deck, up: [], turn: first, shown: [], phase: 'turn', winner: null, winSets: null, coop: !!teams, swap: null, swapNo: 0, news: null };
+  const g = { seats, middle: deck, up: [], turn: first, shown: [], phase: 'turn', winner: null, winSets: null, coop: !!teams, swap: null, swapNo: 0, swapped: [], news: null };
   if (teams) openSwap(g, null);
   return g;
 }
@@ -51,12 +51,14 @@ export function pickSwap(g, id, i, why = 'kept') {
     g.news = { no: (g.news?.no ?? 0) + 1, team: own.team, by: id, why };
   }
   if (Object.values(g.swap).includes('wait')) return true;
+  g.swapped = [];
   for (const s of g.seats) {
     const p = partnerOf(g, s), a = g.swap[s.id], b = g.swap[p.id];
     if (g.seats.indexOf(s) > g.seats.indexOf(p) || !(a >= 0 && b >= 0)) continue; // both must agree
     [s.hand[a], p.hand[b]] = [p.hand[b], s.hand[a]];
     s.got = s.hand[a];
     p.got = p.hand[b];
+    g.swapped.push(s.team);
   }
   for (const s of g.seats) s.hand.sort((x, y) => x - y);
   g.swap = null;
@@ -126,7 +128,8 @@ export function viewFor(g, id) {
   const me = g.seats.find(s => s.id === id), news = g.news;
   return {
     phase: g.phase, turn: g.seats[g.turn].id, winner: g.winner, winSets: g.winSets, shown: g.shown,
-    coop: g.coop, swapNo: g.swapNo, got: me?.got ?? null,
+    coop: g.coop, swapNo: g.swapNo, swapped: g.swapped ?? [], // which teams swapped, never which cards
+    got: me?.got ?? null,
     // Everyone learns that a team did not swap. Only the partner learns why.
     news: news && { no: news.no, team: news.team, ...(me && me.team === news.team && id !== news.by ? { by: news.by, why: news.why } : {}) },
     swap: g.swap && { mine: g.swap[id] ?? null, waiting: Object.keys(g.swap).filter(k => g.swap[k] === 'wait') },

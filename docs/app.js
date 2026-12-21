@@ -26,16 +26,17 @@ function el(spec, props = {}, ...kids) {
 }
 
 const toasts = []; // shown one after another, so none is lost
-function toast(text) {
-  if (toasts.includes(text) || toasts.length > 3) return;
-  toasts.push(text);
+function toast(text, onShow) { // onShow runs the moment the message appears
+  if (toasts.some(x => x.text === text) || toasts.length > 3) return onShow?.();
+  toasts.push({ text, onShow });
   if (toasts.length === 1) nextToast();
 }
 function nextToast() {
   const e = document.getElementById('toast');
   if (!toasts.length) return;
-  e.textContent = toasts[0];
+  e.textContent = toasts[0].text;
   e.classList.add('show');
+  toasts[0].onShow?.();
   setTimeout(() => {
     e.classList.remove('show');
     setTimeout(() => { toasts.shift(); nextToast(); }, 300);
@@ -476,7 +477,7 @@ function buildTable(g) {
 
   g.seats.forEach((s, i) => {
     const mine = s.id === state.you, k = (i - mineAt + n) % n;
-    const S = { mine, cards: [], avatar: el('.avatar'), name: el('.name'), sets: el('.sets'), hand: el('.hand') };
+    const S = { mine, cards: [], avatar: el('.avatar'), name: el('.name'), sets: el('.sets'), hand: el('.hand', { role: 'group' }) };
     S.ask = end => net.send({ t: 'ask', id: s.id, end });
     const pfp = el('span.pfp', {}, S.avatar, g.coop && badge(s.team));
     if (mine) {
@@ -520,6 +521,7 @@ function updateHand(S, s, can, wait, swap, T) {
   S.hand.style.setProperty('--up', S.lo + S.hi);
   S.hand.style.setProperty('--ends', ends);
   S.hand.dataset.up = S.lo + S.hi;
+  S.hand.dataset.picks = ends;
   S.hand.style.setProperty('--gaps', Math.max(1, hidden - ends - 1));
   S.cards.forEach((c, i) => {
     const fromEnd = i - (s.count - S.hi), out = i < S.lo || fromEnd >= 0;
@@ -539,7 +541,10 @@ function updateHand(S, s, can, wait, swap, T) {
       c.onclick = open ? () => { T.choice = i; drawTable(); } : null; // sent only once confirmed
     } else c.classList.remove('chosen');
     if (S.mine || out) return;
-    c.back.dataset.sign = !pick ? '' : low && high ? '\u00b1' : low ? '\u2212' : '+';
+    // The number of cards goes on the last hidden card that is in full view.
+    const counts = i === s.count - S.hi - (can ? 2 : 1) && (!can || i > S.lo);
+    c.classList.toggle('counts', counts);
+    c.back.dataset.sign = counts ? s.count : !pick ? '' : low && high ? '\u00b1' : low ? '\u2212' : '+';
     if (pick) c.title = c.ariaLabel = t(low ? 'askLowest' : 'askHighest', { name: S.name.textContent });
     else { c.removeAttribute('title'); c.removeAttribute('aria-label'); }
   });
@@ -554,6 +559,28 @@ function drawBoard(T, g) {
   }));
 }
 const side = (g, group) => group.map(s => el('.person', {}, el('span.pfp', {}, paintAvatar(el('.avatar'), nameOf(s.id), avatars[s.id], seedOf(s.id)), g.coop && badge(s.team)), el('span.pname', {}, nameOf(s.id))));
+// Two face-down cards cross between the partners of every team that swapped.
+function flySwaps(T, g) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const middle = id => { const r = T.seats.get(id).hand.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  for (const team of g.swapped) {
+    const [a, b] = g.seats.filter(s => s.team === team).map(s => middle(s.id));
+    for (const [from, to] of [[a, b], [b, a]]) {
+      const card = el('.flying', { ariaHidden: 'true' }, el('span.side.back'));
+      const dx = to[0] - from[0], dy = to[1] - from[1], far = Math.hypot(dx, dy) || 1, bow = Math.min(70, far * 0.16);
+      // Each card bows to its own side, so the two pass without touching.
+      const at = (x, y, turn, size) => `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${turn}deg) scale(${size})`;
+      document.body.append(card);
+      card.animate([
+        { transform: at(...from, 0, .6), opacity: 0 },
+        { transform: at(...from, 0, 1), opacity: 1, offset: .14 },
+        { transform: at(from[0] + dx / 2 - dy / far * bow, from[1] + dy / 2 + dx / far * bow, 180, 1.15), opacity: 1, offset: .52 },
+        { transform: at(...to, 360, 1), opacity: 1, offset: .88 },
+        { transform: at(...to, 360, .6), opacity: 0 },
+      ], { duration: 1300, easing: 'ease-in-out', fill: 'both' }).finished.finally(() => card.remove());
+    }
+  }
+}
 function swapStatus(g, sw, choice) {
   const partner = g.seats.find(s => s.id !== state.you && s.team === g.seats.find(x => x.id === state.you).team);
   const keep = el('button.btn.keep', { onclick: () => net.send({ t: 'swap', i: -1 }) }, icon(CROSS), t('keep')), name = nameOf(partner.id);
@@ -576,10 +603,16 @@ function drawTable() {
   const swapping = g.phase === 'swap' ? g.swap : null;
   if (T.swapNo !== g.swapNo) { // a swap has just been settled
     T.swapNo = g.swapNo;
-    if (T.inSwap && g.got) {
-      toast(t('gotCard', { n: g.got }));
-      T.got = g.got;
-      setTimeout(() => { T.got = null; if (table === T) drawTable(); }, GOT_MS);
+    if (g.swapped.length) {
+      const teams = g.swapped.map(i => TEAMS[i]), got = T.inSwap && g.got;
+      toast(got ? t('gotCard', { n: got }) : t(teams.length > 1 ? 'teamsSwapped' : 'teamSwapped', { a: teams.join(', ') }), () => {
+        if (table !== T) return;
+        flySwaps(T, g);
+        if (!got) return;
+        T.got = got;
+        drawTable();
+        setTimeout(() => { T.got = null; if (table === T) drawTable(); }, GOT_MS);
+      });
     }
   }
   if (g.news && T.newsNo !== g.news.no) {
@@ -607,6 +640,7 @@ function drawTable() {
     S.root.classList.toggle('away', !p.online);
     const can = myTurn && s.low.length + s.high.length < s.count;
     if (!g.coop && S.sets.childElementCount !== s.sets.length) S.sets.replaceChildren(...s.sets.map(chip));
+    if (!S.mine) S.hand.setAttribute('aria-label', t('cardCount', { name: p.name, n: s.count }));
     updateHand(S, s, can, wait, swapping, T);
   }
 

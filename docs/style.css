@@ -84,6 +84,9 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 
 .corner { position: absolute; top: 8px; right: 16px; }
+.corner.left { right: auto; left: 16px; }
+.corner.left svg { transform: scaleX(-1); } /* the arrow points out of the room */
+.lobby { padding-top: 64px; } /* keep the QR code clear of the corner buttons */
 .icon { display: grid; place-items: center; }
 .icon svg { width: 22px; height: 22px; }
 .iconbtn { min-width: 44px; display: grid; place-items: center; }

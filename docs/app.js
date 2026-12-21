@@ -311,7 +311,7 @@ function quit(error) {
   home(error);
 }
 function leave() {
-  dialog(el('h2', {}, t('leaveSure')), el('p', {}, t(state.host === state.you ? 'leaveHost' : 'leaveGuest')), close => el('.row', {},
+  dialog(el('h2', {}, t('leaveSure')), el('p', {}, t(BACKEND === 'peer' && state.host === state.you ? 'leaveHost' : 'leaveGuest')), close => el('.row', {},
     el('button.btn.primary', { onclick: () => { close(); quit(); } }, t('leave')), el('button.btn', { onclick: close }, t('stay'))));
 }
 async function copyLink() {
@@ -425,9 +425,10 @@ function lobby() {
   while (rows.length < MIN_PLAYERS) rows.push(el('li.empty', {}, el('.avatar'), el('span.who', {}, t('openSeat'))));
   const coop = state.coop && (online === 4 || online === 6);
   const ready = !coop || state.players.every(p => !p.online || state.teams[p.id] !== undefined);
-  screen(el('.home.lobby', {}, el('.corner', {}, themeButton()), el('div.homebox', {},
+  const exit = el('button.link.iconbtn', { type: 'button', title: t('leave'), ariaLabel: t('leave'), onclick: leave }, icon(EXIT));
+  screen(el('.home.lobby', {}, el('.corner.left', {}, exit), el('.corner', {}, themeButton()), el('div.homebox', {},
     el('.share', {}, qr(), el('div', {}, el('h1', {}, code), el('p.muted', {}, t('scanShort')))),
-    el('.row', {}, el('button.btn', { onclick: copyLink }, t('copyLink')), el('button.link', { onclick: howTo }, t('howTo')), el('button.link', { onclick: leave }, t('leave')), el('button.link', { onclick: connInfo }, t('connInfo')), debugTools()),
+    el('.row', {}, el('button.btn', { onclick: copyLink }, t('copyLink')), el('button.link', { onclick: howTo }, t('howTo')), el('button.link', { onclick: connInfo }, t('connInfo')), debugTools()),
     el('ul.roster', {}, rows),
     modePicker(host, online),
     host && el('button.btn.primary', { disabled: online < MIN_PLAYERS || !ready, onclick: () => net.send({ t: 'start' }) }, t('start')),

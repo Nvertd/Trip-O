@@ -3,6 +3,11 @@
 //   'cloudflare'  a Cloudflare Durable Object referees (needs worker/ deployed)
 export const BACKEND = 'peer';
 
+// Where debug logs are saved. The host confirms each save on GitHub, signed in
+// as someone who can write to this repository. No access key is stored here.
+export const LOG_REPO = 'Nvertd/Trip-O';
+export const LOG_BRANCH = 'debug-logs'; // separate branch, so saving never redeploys the site
+
 // Only for 'cloudflare'. Leave empty when the Worker also serves this page.
 // To keep the page on GitHub Pages, put the Worker address here,
 // for example 'https://trip-o.your-name.workers.dev'.

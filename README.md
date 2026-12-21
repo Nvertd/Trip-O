@@ -52,6 +52,14 @@ A Durable Object is the referee, so nobody can peek and anyone can leave and ret
 To keep the page on GitHub Pages and use Cloudflare only as the referee, also put the
 `workers.dev` address in `WORKER_URL` and push again.
 
+## Debug mode
+
+Turn on **Debug mode** when creating a room to record what happens in it. The host can
+then open **Debug log** and save it as a file in `logs/` on the `debug-logs` branch.
+GitHub asks the host to confirm the save, so no access key is kept in the page. Logs in a
+public repository are public. They list players as p1, p2 and so on, never by name.
+The target repository is set in `docs/config.js`.
+
 ## Where things are
 
 | File | What it does |

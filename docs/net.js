@@ -39,7 +39,7 @@ function readSnapshot(code) {
 const hostedHere = ({ code, key }) => readSnapshot(code)?.players?.[0]?.key === key;
 
 // ---- GitHub Pages: this browser is the referee -----------------------------
-function asPeerHost({ code, key, profile, create, onMessage, onStatus }) {
+function asPeerHost({ code, key, profile, create, debug, onMessage, onStatus }) {
   const conns = new Map(); // player key -> connection
   let peer, room, closed = false;
 
@@ -55,7 +55,7 @@ function asPeerHost({ code, key, profile, create, onMessage, onStatus }) {
     };
     const save = data => { try { localStorage.setItem(snapshotKey(code), JSON.stringify(data)); } catch {} };
     const r = new Room({ send: deliver, save, later }, saved);
-    r.join(key, { ...profile(), create });
+    r.join(key, { ...profile(), create, debug });
     return r;
   };
 
@@ -171,7 +171,7 @@ function asPeerGuest({ code, key, profile, onMessage, onStatus }) {
 }
 
 // ---- Cloudflare: the Durable Object is the referee -------------------------
-function viaWorker({ code, key, profile, create, onMessage, onStatus }) {
+function viaWorker({ code, key, profile, create, debug, onMessage, onStatus }) {
   const url = new URL('/room/' + code, WORKER_URL || location.href);
   url.protocol = url.protocol.replace('http', 'ws');
   let ws, seen, closed = false, retry;
@@ -186,7 +186,7 @@ function viaWorker({ code, key, profile, create, onMessage, onStatus }) {
     if (closed) return;
     seen = Date.now();
     const mine = ws = new WebSocket(url);
-    ws.onopen = () => mine.send(JSON.stringify({ t: 'hello', key, create, ...profile() }));
+    ws.onopen = () => mine.send(JSON.stringify({ t: 'hello', key, create, debug, ...profile() }));
     ws.onmessage = e => {
       if (mine !== ws) return;
       seen = Date.now();

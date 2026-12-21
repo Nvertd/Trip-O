@@ -20,12 +20,22 @@ export class Room {
     this.game = data?.game ?? null;
     this.nextId = data?.nextId ?? 1;
     this.first = data?.first ?? null;
+    this.debug = data?.debug ?? false;
+    this.lines = data?.lines ?? [];
+    this.began = data?.began ?? Date.now();
     this.schedule(); // finish a reveal that was interrupted by a restart
   }
 
   toJSON() {
-    const { players, game, nextId, first } = this;
-    return { players, game, nextId, first };
+    const { players, game, nextId, first, debug, lines, began } = this;
+    return { players, game, nextId, first, debug, lines, began };
+  }
+
+  // Debug mode only. Players appear as p1, p2... and never by name.
+  log(text) {
+    if (!this.debug) return;
+    this.lines.push(`${((Date.now() - this.began) / 1000).toFixed(1)} ${text}`);
+    if (this.lines.length > 500) this.lines.shift();
   }
 
   // Returns an error code, or null when the player is in.
@@ -37,8 +47,10 @@ export class Room {
       if (this.game) return 'playing';
       if (this.players.length >= MAX_PLAYERS) return 'full';
       p = { key, id: 'p' + this.nextId++ };
+      if (msg.create) this.debug = msg.debug === true;
       this.players.push(p);
-    }
+      this.log(p.id + ' join');
+    } else this.log(p.id + ' rejoin');
     p.online = true;
     this.setProfile(p, msg);
     this.push();
@@ -55,6 +67,7 @@ export class Room {
     const p = this.players.find(x => x.key === key);
     if (!p || !p.online) return;
     p.online = false;
+    this.log(p.id + ' offline');
     this.push();
   }
 
@@ -71,6 +84,7 @@ export class Room {
       case 'flip':
       case 'ask':
         if (!g || !reveal(g, p.id, msg)) return;
+        this.log(`${p.id} ${msg.t === 'flip' ? 'mid' + (msg.i + 1) : msg.id + '.' + msg.end}=${g.shown.at(-1)}${g.phase === 'turn' ? '' : ' ' + g.phase}`);
         this.schedule();
         break;
       case 'profile':
@@ -87,6 +101,7 @@ export class Room {
         const start = last < 0 ? crypto.getRandomValues(new Uint8Array(1))[0] % here.length : (last + 1) % here.length;
         this.first = here[start].id;
         this.game = newGame(here.map(x => x.id), start);
+        this.log(`deal ${here.map(x => x.id).join(' ')} first=${this.first}`);
         break;
       }
       case 'lobby':
@@ -96,6 +111,7 @@ export class Room {
       case 'skip': { // the current player has dropped out
         if (!isHost || g?.phase !== 'turn') return;
         if (this.players.find(x => x.id === g.seats[g.turn].id)?.online) return;
+        this.log('skip ' + g.seats[g.turn].id);
         settle(g);
         break;
       }
@@ -104,8 +120,15 @@ export class Room {
         if (!isHost || g || !who || who === p) return;
         this.players = this.players.filter(x => x !== who);
         this.send(who.key, { t: 'error', code: 'removed' });
+        this.log('removed ' + who.id);
         break;
       }
+      case 'note': // device details and errors reported by a player's browser
+        if (typeof msg.text === 'string') this.log(`${p.id} ${msg.text.replace(/\s+/g, ' ').slice(0, 180)}`);
+        return;
+      case 'log':
+        if (isHost && this.debug) this.send(key, { t: 'log', lines: this.lines });
+        return;
       default:
         return;
     }
@@ -118,6 +141,7 @@ export class Room {
     if (phase !== 'miss' && phase !== 'hit') return;
     this.cancel = this.later(() => {
       settle(this.game);
+      if (this.game.phase === 'over') this.log(`win ${this.game.winner} ${this.game.winSets.join('+')}`);
       this.push();
     }, phase === 'hit' ? HIT_MS : MISS_MS);
   }
@@ -127,7 +151,7 @@ export class Room {
     for (const p of this.players) {
       if (!p.online) continue;
       this.send(p.key, {
-        t: 'state', you: p.id, host: this.host?.id,
+        t: 'state', you: p.id, debug: this.debug, host: this.host?.id,
         players: this.players.map(({ id, name, online }) => ({ id, name, online })),
         game: this.game && viewFor(this.game, p.id),
       });

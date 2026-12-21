@@ -75,3 +75,24 @@ test('room: joining, limits, host-only actions, private keys stay private', () =
   assert.equal(room.host.id, 'p2', 'host role moves on');
   assert.equal(room.join(key(0), { name: 'A' }), null, 'rejoin');
 });
+
+test('debug log: off by default, host only, no names or keys', () => {
+  for (const debug of [undefined, true]) {
+    const box = {};
+    const room = new Room({ send: (k, m) => (box[k] ??= []).push(m), save() {}, later: () => () => {} });
+    const key = i => 'secret-key-number-' + i;
+    for (let i = 0; i < 3; i++) room.join(key(i), { name: 'Secretname' + i, create: i === 0, debug: i === 0 ? debug : true });
+    room.message(key(1), { t: 'note', text: 'device\n1x1' });
+    room.message(key(0), { t: 'start' });
+    const turn = room.players.find(p => p.id === room.game.seats[room.game.turn].id);
+    room.message(turn.key, { t: 'flip', i: 0 });
+    for (let i = 0; i < 2; i++) room.message(key(i), { t: 'log' });
+    assert.ok(!box[key(1)].some(m => m.t === 'log'));
+    const log = box[key(0)].find(m => m.t === 'log');
+    if (!debug) { assert.equal(log, undefined); assert.equal(room.lines.length, 0); continue; }
+    const text = log.lines.join('\n');
+    assert.match(text, /p2 device 1x1/);
+    assert.match(text, /mid1=\d+/);
+    assert.doesNotMatch(text, /Secretname|secret-key/);
+  }
+});

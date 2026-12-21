@@ -1,6 +1,7 @@
 import { links, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { connect } from './net.js';
 import { t } from './strings.js';
+import { BACKEND, LOG_REPO, LOG_BRANCH } from './config.js';
 
 const $app = document.getElementById('app');
 const store = {
@@ -33,7 +34,31 @@ function toast(text) {
 // ---- Cards -----------------------------------------------------------------
 // Color is information: linked numbers always share a family.
 const family = n => (n === 7 ? 'fam-7' : [1, 6, 8].includes(n) ? 'fam-a' : [2, 5, 9, 12].includes(n) ? 'fam-b' : 'fam-c');
-const LINK_ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><circle cx="7" cy="10" r="5"/><circle cx="13" cy="10" r="5"/></svg>';
+const icon = path => {
+  const s = el('span.icon', { ariaHidden: 'true' });
+  s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+  return s;
+};
+// An arrow meeting a line: the bottom or the top of the hand.
+const LOW = '<path d="M12 4v11M7 10.5l5 5 5-5M5 20.5h14"/>', HIGH = '<path d="M12 20V9M7 13.5l5-5 5 5M5 3.5h14"/>';
+const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>', MOON = '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.500 10.500z"/>';
+
+function themeButton() {
+  const root = document.documentElement;
+  const b = el('button.link.iconbtn', { type: 'button', onclick: () => {
+    if (root.dataset.theme === 'light') delete root.dataset.theme; else root.dataset.theme = 'light';
+    store.set('theme', root.dataset.theme ?? 'dark');
+    paint();
+  } });
+  const paint = () => {
+    const light = root.dataset.theme === 'light';
+    b.replaceChildren(icon(light ? MOON : SUN));
+    b.title = b.ariaLabel = t(light ? 'toDark' : 'toLight');
+    document.querySelector('meta[name=theme-color]').content = light ? '#e9edf3' : '#36393f';
+  };
+  paint();
+  return b;
+}
 
 function makeCard(tag = 'div') {
   const face = el('.side.face');
@@ -51,11 +76,7 @@ function showCard(c, n) { // n = 0 turns it face down
     c.classList.add(family(n));
     const l = links(n);
     const foot = el('span.links');
-    if (n === 7) foot.textContent = t('winsAlone');
-    else {
-      foot.innerHTML = LINK_ICON;
-      foot.append(...l.map(m => el('span', {}, String(m))));
-    }
+    foot.append(...l.map(m => el('span', {}, String(m))));
     c.face.replaceChildren(el('b', {}, String(n)), foot);
     c.setAttribute('aria-label', t('cardLabel', { n, links: n === 7 ? t('winsAlone') : t('linkedTo', { a: l.join(', ') }) }));
     if (c.tagName !== 'BUTTON') c.setAttribute('role', 'img');
@@ -133,7 +154,8 @@ function credit(key) {
   return el('p.credit', {}, before, el('a', { href: 'https://www.cocktailgames.com/en/game/trio/', target: '_blank', rel: 'noopener' }, 'Trio'), after, key === 'credit' ? ' ' + t('creditMore') : '');
 }
 function howTo() {
-  dialog(el('h2', {}, t('howTo')), el('dl', {}, t('rules').map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))), credit('credit'),
+  dialog(el('h2', {}, t('howTo')), el('dl', {}, t('rules').map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))),
+    el('.legend', {}, el('span', {}, icon(LOW), t('symLow')), el('span', {}, icon(HIGH), t('symHigh'))), credit('credit'),
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
 }
 
@@ -167,22 +189,23 @@ let net, state, avatars = {}, code = '', table;
 const codeFromLink = () => (location.hash.slice(1).toUpperCase().match(/^[A-Z0-9]{5}$/) ?? [''])[0];
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
 
-async function enter(room, create) {
+async function enter(room, create, debug) {
   code = room;
   screen(el('.home', {}, el('div', {}, el('h2', {}, t('connecting')), el('div', {}, el('button.btn', { onclick: () => quit() }, t('cancel'))))));
   const key = await keyReady;
   if (code !== room) return;
   net?.close();
-  net = connect({ code, key, create, profile, onMessage, onStatus: s => { if (s === 'lost' && state) toast(t('reconnecting')); } });
+  net = connect({ code, key, create, debug, profile, onMessage, onStatus: s => { if (s === 'lost' && state) toast(t('reconnecting')); } });
 }
 function onMessage(msg) {
   if (msg.t === 'error') {
-    if (msg.code === 'taken') return enter(newCode(), true);
+    if (msg.code === 'taken') return enter(newCode(), true, wantDebug);
     return quit(t('err_' + msg.code));
   }
+  if (msg.t === 'log') return showLog(msg.lines);
   if (msg.t === 'avatars') avatars = msg.avatars;
   if (msg.t === 'state') {
-    if (!state) { history.replaceState(null, '', '#' + code); store.set('room' + mySlot, code); }
+    if (!state) { history.replaceState(null, '', '#' + code); store.set('room' + mySlot, code); if (msg.debug) net.send({ t: 'note', text: device() }); }
     state = msg;
   }
   if (state) render();
@@ -203,6 +226,41 @@ function leave() {
 async function copyLink() {
   try { await navigator.clipboard.writeText(location.href); toast(t('copied')); } catch { prompt(t('copyLink'), location.href); }
 }
+// ---- Debug mode ------------------------------------------------------------
+let wantDebug = false;
+const device = () => `device ${innerWidth}x${innerHeight} ${navigator.userAgent}`;
+const report = text => { if (state?.debug) net?.send({ t: 'note', text: 'error ' + text }); };
+addEventListener('error', e => report(`${e.message} ${(e.filename || '').split('/').pop()}:${e.lineno}`));
+addEventListener('unhandledrejection', e => report(String(e.reason)));
+
+function debugSetting() {
+  const info = el('p.info', { id: 'debug-info', hidden: true }, t('debugInfo'));
+  const more = el('button.infobtn', { type: 'button', title: t('debugWhat'), ariaLabel: t('debugWhat'), ariaExpanded: 'false', onclick: () => {
+    info.hidden = !info.hidden;
+    more.ariaExpanded = String(!info.hidden);
+  } }, 'i');
+  more.setAttribute('aria-controls', 'debug-info');
+  const box = el('input', { type: 'checkbox', checked: wantDebug, onchange: () => { wantDebug = box.checked; } });
+  box.setAttribute('role', 'switch');
+  return el('.setting', {}, el('.settingrow', {}, el('label', {}, box, el('span', {}, t('debug'))), more), info);
+}
+function showLog(lines) {
+  const file = `${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}-${code}.txt`;
+  const text = [`Trip-O debug log`, `room ${code}, ${BACKEND}, saved ${new Date().toISOString()}`, '', ...lines, ''].join('\n');
+  const base = `https://github.com/${LOG_REPO}`;
+  const direct = `${base}/new/${LOG_BRANCH}?filename=${encodeURIComponent('logs/' + file)}&value=${encodeURIComponent(text)}`;
+  const fits = direct.length < 7500; // GitHub refuses longer addresses
+  const link = (cls, href, label, more) => { const a = el('a.btn' + cls, { href, target: '_blank', rel: 'noopener', ...more }, label); return a; };
+  dialog(el('h2', {}, t('getLog')), el('p', {}, t('logIntro')), el('pre.log', { tabIndex: 0 }, text), !fits && el('p', {}, t('logLong')),
+    close => el('.row', {},
+      link('.primary', fits ? direct : `${base}/upload/${LOG_BRANCH}/logs`, t(fits ? 'logSave' : 'logUpload')),
+      link('', URL.createObjectURL(new Blob([text], { type: 'text/plain' })), t('logDownload'), { download: file, target: '' }),
+      el('button.btn', { onclick: close }, t('close'))));
+}
+const debugTools = () => !state.debug ? null : state.you === state.host
+  ? el('button.link.debugtag', { onclick: () => net.send({ t: 'log' }) }, t('getLog'))
+  : el('span.debugtag', { title: t('debugInfo') }, t('debugOn'));
+
 const screen = node => { table = null; $app.replaceChildren(node); };
 
 // ---- Home ------------------------------------------------------------------
@@ -218,13 +276,13 @@ function home(error) {
     err.textContent = t('err_code');
     err.hidden = false;
   };
-  screen(el('.home', {}, el('div', {},
+  screen(el('.home', {}, el('.corner', {}, themeButton()), el('div.homebox', {},
     el('.brand', {}, el('.fan', { ariaHidden: 'true' }, [2, 5, 9].map(faceUp)), el('h1', {}, 'Trip-O'), credit('tribute'), el('p', {}, t('tagline'))),
     profileFields(draft), err,
     el('.actions', {},
       invited
         ? el('button.btn.primary', { onclick: () => enter(invited, false) }, t('joinRoom', { code: invited }))
-        : [el('button.btn.primary', { onclick: () => enter(newCode(), true) }, t('createRoom')),
+        : [el('button.btn.primary', { onclick: () => enter(newCode(), true, wantDebug) }, t('createRoom')), debugSetting(),
            el('form.joinrow', { onsubmit: join }, field, el('button.btn', {}, t('join')))],
       el('button.link', { onclick: howTo }, t('howTo'))))));
 }
@@ -240,9 +298,9 @@ function lobby() {
     el('span.muted', {}, !p.online ? t('offline') : p.id === state.host ? t('host') : p.id === state.you ? t('you') : ''),
     p.id === state.you ? el('button.link', { onclick: editProfile }, t('profile')) : host && el('button.link', { onclick: () => net.send({ t: 'kick', id: p.id }) }, t('remove'))));
   while (rows.length < MIN_PLAYERS) rows.push(el('li.empty', {}, el('.avatar'), el('span.who', {}, t('openSeat'))));
-  screen(el('.home.lobby', {}, el('div', {},
+  screen(el('.home.lobby', {}, el('.corner', {}, themeButton()), el('div.homebox', {},
     el('h1', {}, code),
-    el('.row', {}, el('button.btn', { onclick: copyLink }, t('copyLink')), el('button.link', { onclick: howTo }, t('howTo')), el('button.link', { onclick: leave }, t('leave'))),
+    el('.row', {}, el('button.btn', { onclick: copyLink }, t('copyLink')), el('button.link', { onclick: howTo }, t('howTo')), el('button.link', { onclick: leave }, t('leave')), debugTools()),
     el('ul.roster', {}, rows),
     host && el('button.btn.primary', { disabled: online < MIN_PLAYERS, onclick: () => net.send({ t: 'start' }) }, t('start')),
     el('p.muted', {}, online < MIN_PLAYERS ? t('needPlayers') : host ? `${online} / ${MAX_PLAYERS}` : t('waitHost', { name: nameOf(state.host) })))));
@@ -268,12 +326,14 @@ function buildTable(g) {
   g.seats.forEach((s, i) => {
     const mine = s.id === state.you, k = (i - mineAt + n) % n;
     const S = { mine, cards: [], avatar: el('.avatar'), name: el('.name'), sets: el('.sets'), hand: el('.hand') };
-    const ask = end => el('button.ask', { onclick: () => net.send({ t: 'ask', id: s.id, end }) }, t(end === 'low' ? 'lowest' : 'highest'));
-    S.low = ask('low');
-    S.high = ask('high');
+    S.ask = end => net.send({ t: 'ask', id: s.id, end });
+    if (!mine) { // your own cards are picked directly from your hand
+      S.low = el('button.ask', { onclick: () => S.ask('low') }, icon(LOW));
+      S.high = el('button.ask', { onclick: () => S.ask('high') }, icon(HIGH));
+    }
     const id = el(mine ? 'button.id' : '.id', mine ? { onclick: editProfile, title: t('profile') } : {}, S.avatar, S.name, mine ? null : S.sets);
     const phone = matchMedia('(max-width: 860px)').matches;
-    const plate = el('.plate', {}, S.low, id, S.high, mine && !phone ? S.sets : null);
+    const plate = el('.plate', {}, S.low ?? '', id, S.high ?? '', mine && !phone ? S.sets : null);
     if (mine) {
       T.status = el('.status', { role: 'status' });
       S.root = el('.mine', {}, T.status, plate, phone ? S.sets : null, S.hand);
@@ -291,20 +351,21 @@ function buildTable(g) {
   });
 
   T.view = el('.game', {},
-    el('header.top', {}, el('strong', {}, t('room', { code })), el('button.link', { onclick: copyLink }, t('invite')),
-      el('button.link', { onclick: howTo }, t('howTo')), el('button.link', { onclick: leave }, t('leave'))),
+    el('header.top', {}, el('strong', {}, t('room', { code })), T.debug = el('span'), el('button.link', { onclick: copyLink }, t('invite')),
+      el('button.link', { onclick: howTo }, t('rulesShort')), el('button.link', { onclick: leave }, t('leave'))),
     T.root, T.mine);
+  T.root.previousSibling.append(themeButton());
   screen(T.view);
   return T;
 }
 
-function updateHand(S, s) {
+function updateHand(S, s, can) {
   // Collected cards always leave from the ends that were showing.
   if (s.count < S.cards.length && S.cards.length - s.count === S.lo + S.hi) {
     const out = [...S.cards.splice(0, S.lo), ...S.cards.splice(S.cards.length - S.hi, S.hi)];
     out.forEach(c => { c.classList.add('leave'); setTimeout(() => c.remove(), 350); });
   } else if (s.count !== S.cards.length) {
-    S.cards = Array.from({ length: s.count }, () => makeCard());
+    S.cards = Array.from({ length: s.count }, () => makeCard(S.mine ? 'button' : 'div'));
     S.hand.replaceChildren(...S.cards);
   }
   S.lo = s.low.length;
@@ -314,6 +375,12 @@ function updateHand(S, s) {
     const fromEnd = i - (s.count - S.hi), out = i < S.lo || fromEnd >= 0;
     showCard(c, s.hand ? s.hand[i] : i < S.lo ? s.low[i] : fromEnd >= 0 ? s.high[fromEnd] : 0);
     c.classList.toggle('out', out);
+    if (!S.mine) return;
+    // Yours to reveal: the lowest and highest cards still hidden.
+    const end = i === S.lo ? 'low' : i === s.count - S.hi - 1 ? 'high' : null, pick = !!(can && end);
+    c.classList.toggle('pick', pick);
+    c.disabled = !pick;
+    c.onclick = pick ? () => S.ask(end) : null;
   });
 }
 
@@ -322,12 +389,14 @@ function drawTable() {
   const redeal = table && g.phase !== 'over' && table.over;
   if (!table || table.sig !== sig || redeal) table = buildTable(g);
   const T = table, myTurn = g.phase === 'turn' && g.turn === state.you;
+  T.debug.replaceChildren(debugTools() ?? '');
 
   T.middle.classList.toggle('live', myTurn);
   T.cards.forEach((c, i) => {
     const n = g.middle[i];
     c.classList.toggle('gone', n === null);
     if (n !== null) showCard(c, n);
+    c.classList.toggle('pick', myTurn && n === 0);
     c.disabled = !myTurn || n !== 0;
     if (n === 0) c.setAttribute('aria-label', t('middleCard', { i: i + 1 }));
   });
@@ -338,13 +407,13 @@ function drawTable() {
     S.root.classList.toggle('turn', g.phase !== 'over' && g.turn === s.id);
     S.root.classList.toggle('away', !p.online);
     const can = myTurn && s.low.length + s.high.length < s.count;
-    for (const [b, key] of [[S.low, 'askLowest'], [S.high, 'askHighest']]) {
+    if (!S.mine) for (const [b, key] of [[S.low, 'askLowest'], [S.high, 'askHighest']]) {
       b.classList.toggle('show', can);
       b.disabled = !can;
-      b.setAttribute('aria-label', t(key, { name: S.mine ? t('you') : p.name }));
+      b.title = b.ariaLabel = t(key, { name: p.name });
     }
     if (S.sets.childElementCount !== s.sets.length) S.sets.replaceChildren(...s.sets.map(n => el('span.' + family(n), {}, String(n))));
-    updateHand(S, s);
+    updateHand(S, s, can);
   }
 
   const name = nameOf(g.turn), n = g.shown[0], away = !state.players.find(p => p.id === g.turn)?.online;

@@ -1,6 +1,6 @@
 // The referee: one Room per game code. It runs unchanged in the host's browser
 // ('peer') or inside a Durable Object ('cloudflare').
-import { newGame, reveal, settle, viewFor, pickSwap, shuffle, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { newGame, reveal, settle, viewFor, pickSwap, shuffle, winsNow, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 
 export const MISS_MS = 2400; // how long a mismatch stays visible
 export const HIT_MS = 1700;
@@ -102,7 +102,8 @@ export class Room {
       case 'ask':
         if (!g || !reveal(g, p.id, msg)) return;
         this.log(`${p.id} ${msg.t === 'flip' ? 'mid' + (msg.i + 1) : msg.id + '.' + msg.end}=${g.shown.at(-1)}${g.phase === 'turn' ? '' : ' ' + g.phase}`);
-        this.schedule();
+        if (winsNow(g)) this.finish(); // a win needs no countdown
+        else this.schedule();
         break;
       case 'profile':
         this.setProfile(p, msg);
@@ -186,13 +187,17 @@ export class Room {
     this.push();
   }
 
+  finish() {
+    settle(this.game);
+    if (this.game.phase === 'over') this.log(`win ${this.game.winner} ${this.game.winSets.join('+')}`);
+  }
+
   schedule() {
     this.cancel?.();
     const phase = this.game?.phase;
     if (phase !== 'miss' && phase !== 'hit') return;
     this.cancel = this.later(() => {
-      settle(this.game);
-      if (this.game.phase === 'over') this.log(`win ${this.game.winner} ${this.game.winSets.join('+')}`);
+      this.finish();
       this.push();
     }, phase === 'hit' ? HIT_MS : MISS_MS);
   }

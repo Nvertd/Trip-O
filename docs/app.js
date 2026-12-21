@@ -437,7 +437,7 @@ function lobby() {
     el('.share', {},
       el('button.qrbtn', { type: 'button', title: t('copyLink'), ariaLabel: t('copyLink'), onclick: copyLink }, qr(), el('small.muted', {}, t('clickCopy'))),
       el('div', {}, el('.coderow', {}, el('h1', {}, code), el('button.iconbtn', { type: 'button', title: t('copyCode'), ariaLabel: t('copyCode'), onclick: copyCode }, icon(COPY))), el('p.muted', {}, t('scanShort')))),
-    el('.row', {}, el('button.btn', { onclick: copyLink }, t('copyLink')), el('button.link', { onclick: howTo }, t('howTo')), debugTools()),
+    el('.row', {}, el('button.link', { onclick: howTo }, t('howTo')), debugTools()),
     el('ul.roster', {}, rows),
     modePicker(host, online),
     host && el('button.btn.primary', { disabled: online < MIN_PLAYERS || !ready, onclick: () => net.send({ t: 'start' }) }, t('start')),
@@ -473,11 +473,11 @@ function buildTable(g) {
       T.mine = el('.mine', {}, T.status, S.hand);
       S.root = T.self = el('.self', {}, el('button.selfbtn', { onclick: editProfile, title: t('profile') }, pfp, S.name), S.sets);
     } else {
-      S.root = el('.seat', {}, el('.plate', {}, pfp), el('.line', {}, S.name, S.sets), S.hand);
+      S.root = el('.seat', {}, el('.pbox', {}, el('.plate', {}, pfp), el('.line', {}, S.name, S.sets), S.hand));
       // Clockwise around the middle, starting from you at the bottom.
       const a = Math.PI / 2 + k * 2 * Math.PI / n;
       S.root.style.setProperty('--x', `calc(50% + ${Math.cos(a).toFixed(4)} * (50% - 150px))`);
-      S.root.style.setProperty('--y', `calc(50% + ${(Math.sin(a) * (n === 6 && k % 3 ? 1.25 : 1)).toFixed(4)} * (50% - 78px))`);
+      S.root.style.setProperty('--y', `calc(50% + ${(Math.sin(a) * (n === 6 && k % 3 ? 1.25 : 1)).toFixed(4)} * (50% - 84px))`);
       S.root.style.order = k;
       T.root.append(S.root);
     }
@@ -542,6 +542,7 @@ function drawBoard(T, g) {
     return el('.boardrow' + (i === own ? '.own' : ''), {}, badge(i), el('span.names', {}, pair.map(s => nameOf(s.id)).join(' + ')), el('.sets', {}, sets.map(chip)));
   }));
 }
+const side = (g, group) => group.map(s => el('.person', {}, el('span.pfp', {}, paintAvatar(el('.avatar'), nameOf(s.id), avatars[s.id], seedOf(s.id)), g.coop && badge(s.team)), el('span.pname', {}, nameOf(s.id))));
 function swapStatus(g, sw) {
   const partner = g.seats.find(s => s.id !== state.you && s.team === g.seats.find(x => x.id === state.you).team);
   if (sw.mine === 'wait') return [t('swapWith', { name: nameOf(partner.id) }), el('button.btn', { onclick: () => net.send({ t: 'swap', i: -1 }) }, t('keep')), el('small', {}, t('swapHint'))];
@@ -598,10 +599,14 @@ function drawTable() {
   if (T.over) {
     const team = g.coop ? g.seats.find(s => s.id === g.winner).team : null, ours = g.coop && g.seats.find(s => s.id === state.you).team === team;
     const w = g.winSets, enough = state.players.filter(p => p.online).length >= MIN_PLAYERS;
+    // One group per player, or per team in co-op.
+    const groups = g.coop ? Array.from({ length: g.seats.length / 2 }, (_, i) => g.seats.filter(s => s.team === i)) : g.seats.map(s => [s]);
+    const winners = groups.find(x => x.some(s => s.id === g.winner)), others = groups.filter(x => x !== winners);
     T.result = el('.result', { role: 'dialog' },
-      el('.won', {}, w.map(faceUp)),
+      el('.won', {}, el('.winners', {}, side(g, winners)), el('.wonsets', {}, w.map(faceUp))),
       el('div', {}, el('h2', {}, g.coop ? (ours ? t('yourTeamWins') : t('teamWins', { a: TEAMS[team] })) : g.winner === state.you ? t('youWin') : t('wins', { name: nameOf(g.winner) })),
         el('p.muted', {}, w[0] === 7 ? t('withSeven') : t('withPair', { a: w[0], b: w[1] }))),
+      el('.others', {}, others.map(group => el('.other', {}, side(g, group), group.some(s => s.sets.length) ? el('.sets', {}, group.flatMap(s => s.sets).map(chip)) : el('span.muted', {}, t('noSets'))))),
       state.you === state.host
         ? el('.row', {}, el('button.btn.primary', { disabled: !enough, onclick: () => net.send({ t: 'start' }) }, t('again')), el('button.btn', { onclick: () => net.send({ t: 'lobby' }) }, t('backToRoom')))
         : el('p.muted', {}, t('waitAgain')));

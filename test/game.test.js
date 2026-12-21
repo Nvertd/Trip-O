@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { stamped } from '../stamp.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, reveal, settle, pickSwap, viewFor, links, winningSets, DEAL } from '../docs/game.js';
+import { newGame, reveal, settle, winsNow, pickSwap, viewFor, links, winningSets, DEAL } from '../docs/game.js';
 import { Room, cleanName } from '../docs/room.js';
 
 const rnd = n => Math.floor(Math.random() * n);
@@ -191,4 +191,22 @@ test('co-op room: only for 4 or 6, two per team, partners opposite, dropouts ski
 
 test('build tag is current (run `npm run stamp` if this fails)', () => {
   assert.equal(readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8'), stamped());
+});
+
+test('a winning set ends the game at once, any other set waits', () => {
+  for (const [had, phase] of [[[2], 'over'], [[1], 'hit']]) {
+    let timers = 0;
+    const room = new Room({ send() {}, save() {}, later: () => { timers++; return () => {}; } });
+    for (let i = 0; i < 3; i++) room.join('secret-key-number-' + i, { name: 'P' + i, create: i === 0 });
+    room.message('secret-key-number-0', { t: 'start' });
+    const g = room.game, me = g.seats[g.turn];
+    me.sets = had;
+    g.middle = [9, 9, 9, 4, 5, 6, 8, 10, 11];
+    const key = room.players.find(p => p.id === me.id).key;
+    for (let i = 0; i < 3; i++) room.message(key, { t: 'flip', i });
+    assert.equal(g.phase, phase);
+    assert.equal(timers, phase === 'over' ? 0 : 1);
+    assert.deepEqual(g.winSets, phase === 'over' ? [2, 9] : null);
+  }
+  assert.equal(winsNow({ phase: 'turn' }), false);
 });

@@ -89,6 +89,9 @@ export function winningSets(sets) {
   return null;
 }
 
+// True when the set just revealed decides the game.
+export const winsNow = g => g.phase === 'hit' && !!winningSets([...setsOf(g, g.seats[g.turn]), g.shown[0]]);
+
 // Ends the turn: collect a full set or put everything back, then pass play on.
 export function settle(g) {
   if (g.phase === 'over') return;

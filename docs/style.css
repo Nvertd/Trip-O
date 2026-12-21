@@ -101,6 +101,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 [data-theme="light"] .debugtag { color: #7d5700; }
 .log { max-height: 240px; overflow: auto; background: var(--bg); border-radius: 10px; padding: 12px; font: .8125rem/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .legend { display: grid; gap: 8px; }
+.legend b { width: 22px; text-align: center; font-size: 1.25rem; line-height: 1; }
 .legend span { display: flex; align-items: center; gap: 10px; }
 
 .share { display: flex; align-items: center; gap: 20px; }
@@ -153,27 +154,31 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .n4 .middle, .n6 .middle { top: auto; bottom: 10px; transform: translateX(-50%); } /* leave room for the player opposite */
 @keyframes ready { 0%, 100% { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--pick); } 50% { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px color-mix(in srgb, var(--pick) 65%, var(--bg)); } }
 
-.seat { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); width: 230px; display: grid; justify-items: center; gap: 8px; pointer-events: none; }
+.seat { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); width: 230px; display: grid; grid-template-columns: 100%; justify-items: center; gap: 6px; pointer-events: none; }
 .plate { display: flex; align-items: center; gap: 16px; padding-top: 7px; }
 .avatar { transition: box-shadow .3s; }
 .turn .avatar { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--turn); }
 .away .avatar, .away .name { opacity: .5; }
-.line { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; margin-top: 4px; }
+.line { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; margin-top: 6px; }
 .name { font-weight: 700; line-height: 1.25; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ask { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: var(--pick); color: var(--on-pick); opacity: 0; visibility: hidden; transform: scale(.9); transition: opacity .2s, transform .2s, visibility .2s, background .15s; pointer-events: auto; }
-.ask.show { opacity: 1; visibility: visible; transform: none; }
-.ask:hover { background: color-mix(in srgb, var(--pick) 82%, #fff); }
 .sets { display: flex; gap: 4px; flex: none; }
 .sets:empty { display: none; }
 .sets span { height: 22px; min-width: 22px; padding: 0 5px; border-radius: 6px; background: var(--c); color: var(--chip); font-weight: 800; font-size: .875rem; line-height: 22px; text-align: center; }
 .hand { display: flex; justify-content: center; align-items: center; }
 .hand .card { transition: width .35s var(--ease), height .35s var(--ease), margin .35s var(--ease), opacity .3s, transform .3s var(--ease); }
 .hand .card.leave { width: 0; margin: 0; opacity: 0; }
-.seat .hand { height: 66px; --mini: 27px; }
+/* Other players' cards: hidden ones overlap just enough to fit the space they have. */
+.seat .hand { height: 66px; align-items: flex-start; --mini: 30px; --upw: 47px; --cell: 230px;
+  --step: clamp(2px, (var(--cell) - 10px - var(--ends) * (var(--mini) + 10px) - var(--up) * (var(--upw) + 4px) - var(--mini)) / var(--gaps), 12px); }
 .seat .hand .back { box-shadow: 0 0 0 1.5px var(--bg); }
-.seat .hand .card { --w: var(--mini); margin-left: -10px; }
-.seat .hand .card:first-child { margin-left: 0; }
-.seat .hand .card.up { --w: 47px; margin: 0 3px; }
+.seat .hand .card { --w: var(--mini); height: calc(var(--mini) * 1.4); margin-left: calc(var(--step) - var(--w)); }
+.seat .hand .card:first-child, .seat .hand .up + .card, .seat .hand .pick + .card { margin-left: 0; }
+.seat .hand .card.up { --w: var(--upw); height: calc(var(--upw) * 1.4); margin: 0 2px; }
+.seat .hand .card.pick { margin: 0 5px; pointer-events: auto; }
+.seat .hand .card.pick::before { content: ""; position: absolute; inset: -8px -5px -14px; } /* larger touch area */
+.seat .hand .card.pick .inner { animation-name: readysmall; }
+.seat .hand .card.pick .back::after { content: attr(data-sign); display: grid; place-items: center; inset: 0; width: auto; aspect-ratio: auto; transform: none; clip-path: none; background: none; color: var(--ink); font-weight: 700; font-size: 1.25rem; line-height: 1; }
+@keyframes readysmall { 0%, 100% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--pick); } 50% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px color-mix(in srgb, var(--pick) 65%, var(--bg)); } }
 
 .mine { display: grid; justify-items: center; gap: 14px; padding: 10px 16px max(18px, env(safe-area-inset-bottom)); }
 .mine .hand { --w: var(--hw); gap: 8px; height: calc(var(--hw) * 1.4 + 14px); align-items: end; }
@@ -213,19 +218,21 @@ dialog .pairs { display: grid; gap: 8px; }
   .table { display: flex; flex-wrap: wrap; justify-content: center; align-content: space-evenly; gap: 10px 0; padding: 4px; }
   .middle, .n4 .middle, .n6 .middle { position: static; transform: none; order: 9; margin: 0 10%; gap: 14px; }
   .break { flex-basis: 100%; order: 8; }
-  .seat { position: static; transform: none; width: 33.33%; max-width: 230px; gap: 3px; padding: 0 3px; }
+  .seat { position: static; transform: none; width: 33.33%; max-width: 230px; gap: 5px; padding: 0 3px; }
   .n3 .seat, .n5 .seat { width: 50%; }
   .seat .avatar { --s: 32px; }
-  .plate { gap: 5px; }
-  .ask { width: 32px; height: 32px; position: relative; }
-  .ask::before { content: ""; position: absolute; inset: -6px -2px; } /* larger touch area */
-  .ask .icon svg { width: 19px; height: 19px; }
-  .line { gap: 5px; }
+  .line { gap: 5px; margin-top: 4px; }
   .line .name { font-size: .9375rem; }
   .sets { gap: 3px; }
   .sets span { height: 19px; min-width: 19px; line-height: 19px; padding: 0 3px; font-size: .75rem; border-radius: 5px; }
-  .seat .hand { height: 44px; --mini: 20px; }
-  .seat .hand .card.up { --w: 37px; margin: 0 1px; }
+  .seat .hand { height: 48px; --mini: 24px; --upw: 36px; --cell: 33.33vw; }
+  /* Three players in a row: hidden cards thin out to make room for revealed ones. */
+  .n4 .seat .hand:not([data-up="0"]) .card:not(.up):not(.pick), .n6 .seat .hand:not([data-up="0"]) .card:not(.up):not(.pick) { --w: 9px; }
+  .n4 .seat .hand:not([data-up="0"]):not([data-up="1"]), .n6 .seat .hand:not([data-up="0"]):not([data-up="1"]) { --upw: 30px; }
+  .n4 .seat .hand:not([data-up="0"]):not([data-up="1"]) .card:not(.up):not(.pick), .n6 .seat .hand:not([data-up="0"]):not([data-up="1"]) .card:not(.up):not(.pick) { --w: 0px; margin: 0; visibility: hidden; }
+  .n4 .seat .hand:not([data-up="0"]):not([data-up="1"]) .card.pick, .n6 .seat .hand:not([data-up="0"]):not([data-up="1"]) .card.pick { margin: 0 3px; }
+  .n4 .seat .hand:not([data-up="0"]):not([data-up="1"]) .card.up, .n6 .seat .hand:not([data-up="0"]):not([data-up="1"]) .card.up { margin: 0 1px; }
+  .n3 .seat .hand, .n5 .seat .hand { --cell: min(50vw, 230px); }
   .mine { padding: 8px 8px max(8px, env(safe-area-inset-bottom)); gap: 4px; }
   .mine .hand { gap: 0; max-width: 100%; }
   .mine .hand .card { width: min(var(--hw), calc((100vw - 24px - var(--hw)) / (var(--count) - 1))); }

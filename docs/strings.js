@@ -17,7 +17,7 @@ const STRINGS = {
     needPlayers: 'You need at least 3 players to start.', waitHost: 'Waiting for {name} to start the game.',
     start: 'Start game', openSeat: 'Open seat',
     askLowest: 'Reveal the lowest card of {name}', askHighest: 'Reveal the highest card of {name}',
-    middleCard: 'Middle card {i}, face down', yourTurn: 'Your turn', pickAny: 'Pick any highlighted card, or a player\u2019s lowest or highest',
+    middleCard: 'Middle card {i}, face down', yourTurn: 'Your turn', pickAny: 'Pick any highlighted card',
     find: 'Find another {n}', turnOf: '{name} is playing', miss: 'No match', hit: 'Three {n}s!',
     winsAlone: 'wins on its own', linkedTo: 'linked to {a}', cardLabel: '{n}, {links}',
     youWin: 'You win', wins: '{name} wins', withSeven: 'with the three 7s', withPair: 'with linked sets {a} and {b}',
@@ -29,7 +29,7 @@ const STRINGS = {
     err_picture: 'That file could not be read as a picture. Try a JPG or PNG.', err_code: 'Room codes have 5 letters or numbers.',
     rules: [
       ['Goal', 'Collect two linked sets of three, or the three 7s on their own. Every card lists its links at the bottom.'],
-      ['Your turn', 'Reveal two cards, one at a time. Each can be any card in the middle, or the lowest or highest hidden card in anyone\u2019s hand. For your own hand, pick the highlighted card at either end.'],
+      ['Your turn', 'Reveal two cards, one at a time. Each can be any card in the middle, or the lowest or highest hidden card in anyone\u2019s hand. Everything you can pick is highlighted in yellow.'],
       ['If they match', 'You get a third move. Find the last matching card to keep all three.'],
       ['If they don\u2019t', 'Your turn ends. The border around the revealed cards counts down, then they go back where they were and the next player starts.'],
       ['Remember', 'There is no history. What you saw is up to you.'],

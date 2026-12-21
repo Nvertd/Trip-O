@@ -39,8 +39,6 @@ const icon = path => {
   s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
   return s;
 };
-// An arrow meeting a line: the bottom or the top of the hand.
-const LOW = '<path d="M12 4v11M7 10.5l5 5 5-5M5 20.5h14"/>', HIGH = '<path d="M12 20V9M7 13.5l5-5 5 5M5 3.5h14"/>';
 const BOOK = '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.300c-.7.4-1 .9-1 1.700M12 17v.01"/>';
 const EXIT = '<path d="M14 4H6v16h8M11 12h10M17.5 8.5 21 12l-3.5 3.5"/>', BUG = '<path d="M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM4 8l4 2M20 8l-4 2M3.5 13H8M16 13h4.500M4 19l4-2M20 19l-4-2"/>';
 // Words on wide screens, icons on phones.
@@ -66,7 +64,9 @@ function themeButton() {
 
 function makeCard(tag = 'div') {
   const face = el('.side.face');
-  const c = el(tag + '.card', {}, el('span.inner', {}, el('span.side.back'), face));
+  const back = el('span.side.back');
+  const c = el(tag + '.card', {}, el('span.inner', {}, back, face));
+  c.back = back;
   c.face = face;
   return c;
 }
@@ -183,7 +183,7 @@ function credit(key) {
 }
 function howTo() {
   dialog(el('h2', {}, t('howTo')), el('dl', {}, t('rules').map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))),
-    el('.legend', {}, el('span', {}, icon(LOW), t('symLow')), el('span', {}, icon(HIGH), t('symHigh'))), credit('credit'),
+    el('.legend', {}, el('span', {}, el('b', {}, '\u2212'), t('symLow')), el('span', {}, el('b', {}, '+'), t('symHigh'))), credit('credit'),
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
 }
 
@@ -368,16 +368,12 @@ function buildTable(g) {
     const mine = s.id === state.you, k = (i - mineAt + n) % n;
     const S = { mine, cards: [], avatar: el('.avatar'), name: el('.name'), sets: el('.sets'), hand: el('.hand') };
     S.ask = end => net.send({ t: 'ask', id: s.id, end });
-    if (!mine) { // your own cards are picked directly from your hand
-      S.low = el('button.ask', { onclick: () => S.ask('low') }, icon(LOW));
-      S.high = el('button.ask', { onclick: () => S.ask('high') }, icon(HIGH));
-    }
     if (mine) {
       T.status = el('.status', { role: 'status' });
       T.mine = el('.mine', {}, T.status, S.hand);
       S.root = T.self = el('.self', {}, el('button.selfbtn', { onclick: editProfile, title: t('profile') }, S.avatar, S.name), S.sets);
     } else {
-      S.root = el('.seat', {}, el('.plate', {}, S.low, S.avatar, S.high), el('.line', {}, S.name, S.sets), S.hand);
+      S.root = el('.seat', {}, el('.plate', {}, S.avatar), el('.line', {}, S.name, S.sets), S.hand);
       // Clockwise around the middle, starting from you at the bottom.
       const a = Math.PI / 2 + k * 2 * Math.PI / n;
       S.root.style.setProperty('--x', `calc(50% + ${Math.cos(a).toFixed(4)} * (50% - 150px))`);
@@ -403,23 +399,31 @@ function updateHand(S, s, can, wait) {
     const out = [...S.cards.splice(0, S.lo), ...S.cards.splice(S.cards.length - S.hi, S.hi)];
     out.forEach(c => { countdown(c, 0); c.classList.add('leave'); setTimeout(() => c.remove(), 350); });
   } else if (s.count !== S.cards.length) {
-    S.cards = Array.from({ length: s.count }, () => makeCard(S.mine ? 'button' : 'div'));
+    S.cards = Array.from({ length: s.count }, () => makeCard('button'));
     S.hand.replaceChildren(...S.cards);
   }
   S.lo = s.low.length;
   S.hi = s.high.length;
   S.hand.style.setProperty('--count', Math.max(2, s.count));
+  const hidden = s.count - S.lo - S.hi, ends = can ? Math.min(2, hidden) : 0;
+  S.hand.style.setProperty('--up', S.lo + S.hi);
+  S.hand.style.setProperty('--ends', ends);
+  S.hand.dataset.up = S.lo + S.hi;
+  S.hand.style.setProperty('--gaps', Math.max(1, hidden - ends - 1));
   S.cards.forEach((c, i) => {
     const fromEnd = i - (s.count - S.hi), out = i < S.lo || fromEnd >= 0;
     showCard(c, s.hand ? s.hand[i] : i < S.lo ? s.low[i] : fromEnd >= 0 ? s.high[fromEnd] : 0);
     c.classList.toggle('out', out);
     countdown(c, out && wait);
-    if (!S.mine) return;
-    // Yours to reveal: the lowest and highest cards still hidden.
-    const end = i === S.lo ? 'low' : i === s.count - S.hi - 1 ? 'high' : null, pick = !!(can && end);
+    // The lowest and highest cards still hidden can be picked, in any hand.
+    const low = i === S.lo, high = i === s.count - S.hi - 1, pick = !!(can && (low || high));
     c.classList.toggle('pick', pick);
     c.disabled = !pick;
-    c.onclick = pick ? () => S.ask(end) : null;
+    c.onclick = pick ? () => S.ask(low ? 'low' : 'high') : null;
+    if (S.mine || out) return;
+    c.back.dataset.sign = !pick ? '' : low && high ? '\u00b1' : low ? '\u2212' : '+';
+    if (pick) c.title = c.ariaLabel = t(low ? 'askLowest' : 'askHighest', { name: S.name.textContent });
+    else { c.removeAttribute('title'); c.removeAttribute('aria-label'); }
   });
 }
 
@@ -448,11 +452,6 @@ function drawTable() {
     S.root.classList.toggle('turn', g.phase !== 'over' && g.turn === s.id);
     S.root.classList.toggle('away', !p.online);
     const can = myTurn && s.low.length + s.high.length < s.count;
-    if (!S.mine) for (const [b, key] of [[S.low, 'askLowest'], [S.high, 'askHighest']]) {
-      b.classList.toggle('show', can);
-      b.disabled = !can;
-      b.title = b.ariaLabel = t(key, { name: p.name });
-    }
     if (S.sets.childElementCount !== s.sets.length) S.sets.replaceChildren(...s.sets.map(n => { const c = el('span', {}, String(n)); c.style.setProperty('--c', `var(--n${n})`); return c; }));
     updateHand(S, s, can, wait);
   }

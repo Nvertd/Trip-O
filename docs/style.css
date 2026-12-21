@@ -211,7 +211,13 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .name { font-weight: 700; line-height: 1.25; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sets { display: flex; gap: 4px; flex: none; }
 .sets:empty { display: none; }
-.sets span { height: 22px; min-width: 22px; padding: 0 5px; border-radius: 6px; background: var(--c); color: var(--chip); font-weight: 800; font-size: .875rem; line-height: 22px; text-align: center; }
+.sets.peek { position: relative; pointer-events: auto; cursor: help; -webkit-tap-highlight-color: transparent; }
+.sets.peek::after { content: ""; position: absolute; inset: -10px -8px -5px; } /* easier to tap */
+.pairs { position: fixed; z-index: 9; display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1.5px var(--line), 0 14px 40px #0008; pointer-events: none; width: max-content; max-width: calc(100vw - 16px); animation: fade .12s; }
+.pairs p { color: var(--muted); font-size: .8125rem; font-weight: 600; }
+.pair { display: flex; align-items: center; gap: 7px; }
+.pair i { color: var(--muted); font-style: normal; font-weight: 700; }
+.sets span, .pair span { height: 22px; min-width: 22px; padding: 0 5px; border-radius: 6px; background: var(--c); color: var(--chip); font-weight: 800; font-size: .875rem; line-height: 22px; text-align: center; }
 .hand { display: flex; justify-content: center; align-items: center; }
 .hand .card { transition: width .35s var(--ease), height .35s var(--ease), margin .35s var(--ease), opacity .3s, transform .3s var(--ease); }
 .hand .card.leave { width: 0; margin: 0; opacity: 0; }
@@ -272,6 +278,7 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .pfp { position: relative; display: block; flex: none; }
 .pfp .badge { position: absolute; right: -7px; bottom: -4px; box-shadow: 0 0 0 2px var(--bg); }
 .board { position: absolute; left: 24px; top: 100%; z-index: 2; display: grid; gap: 5px; max-width: 250px; }
+.board .sets.peek::after { inset: -3px -8px; } /* rows sit close together */
 .boardrow { display: flex; align-items: center; gap: 8px; min-height: 22px; color: var(--muted); font-size: .875rem; }
 .boardrow .names { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .boardrow.own { color: var(--ink); }

@@ -617,11 +617,62 @@ function updateHand(S, s, can, wait, swap, T) {
 }
 
 const chip = n => { const c = el('span', {}, String(n)); c.style.setProperty('--c', `var(--n${n})`); return c; };
+// Collected sets, which open a small window listing what each one wins with.
+function paintSets(node, sets, who) {
+  const sig = who + '|' + sets.join() + '|' + language();
+  if (node.sig === sig) return node;
+  node.sig = sig;
+  node.numbers = sets;
+  node.replaceChildren(...sets.map(chip));
+  node.classList.add('peek');
+  node.tabIndex = sets.length ? 0 : -1;
+  node.setAttribute('role', 'button');
+  node.setAttribute('aria-label', who + t('sep') + sets.map(n => t('cardLabel', { n, links: t('linkedTo', { a: links(n).join(t('sep')) }) })).join('; '));
+  return node;
+}
+let pairs = null, closing = false; // the open window: { node, from }
+function hidePairs() { pairs?.node.remove(); pairs = null; }
+function showPairs(from) {
+  if (pairs?.from === from && pairs.sig === from.sig) return;
+  hidePairs();
+  if (!table || !from.numbers?.length) return;
+  const node = el('.pairs', { role: 'tooltip' }, el('p', {}, t('winsWith')), from.numbers.map(n =>
+    el('.pair', {}, chip(n), el('i', {}, '+'), links(n).flatMap((m, i) => i ? [el('i', {}, '/'), chip(m)] : [chip(m)]))));
+  table.view.append(node);
+  pairs = { node, from, sig: from.sig };
+  const a = from.getBoundingClientRect(), b = node.getBoundingClientRect(), below = a.bottom + 10;
+  node.style.left = Math.max(8, Math.min(innerWidth - b.width - 8, a.left + a.width / 2 - b.width / 2)) + 'px';
+  node.style.top = (below + b.height > innerHeight - 8 ? Math.max(8, a.top - b.height - 10) : below) + 'px';
+}
+const setsAt = e => e.target.closest?.('.sets.peek');
+// A mouse opens it by hovering, a finger by tapping, a keyboard by moving to it.
+document.addEventListener('pointerover', e => {
+  if (e.pointerType !== 'mouse') return;
+  const at = setsAt(e);
+  if (at) showPairs(at); else hidePairs();
+});
+document.documentElement.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hidePairs(); });
+document.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse') return;
+  const at = setsAt(e);
+  closing = !!pairs && !at;
+  if (!at || pairs?.from === at) hidePairs(); else showPairs(at);
+});
+// The tap that closes it must not also pick the card underneath.
+document.addEventListener('click', e => { if (closing) { closing = false; e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener('focusin', e => { const at = setsAt(e); if (at?.matches(':focus-visible')) showPairs(at); });
+document.addEventListener('focusout', e => { if (pairs && setsAt(e) === pairs.from) hidePairs(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hidePairs(); });
+addEventListener('resize', hidePairs);
+
 function drawBoard(T, g) {
+  const sig = JSON.stringify([language(), g.seats.map(s => [nameOf(s.id), s.sets])]);
+  if (T.boardSig === sig) return;
+  T.boardSig = sig;
   const own = g.seats.find(s => s.id === state.you).team;
   T.board.replaceChildren(...Array.from({ length: g.seats.length / 2 }, (_, i) => {
     const pair = g.seats.filter(s => s.team === i), sets = pair.flatMap(s => s.sets);
-    return el('.boardrow.team' + i + (i === own ? '.own' : ''), {}, badge(i), el('span.names', {}, pair.map(s => nameOf(s.id)).join(' + ')), el('.sets', {}, sets.map(chip)));
+    return el('.boardrow.team' + i + (i === own ? '.own' : ''), {}, badge(i), el('span.names', {}, pair.map(s => nameOf(s.id)).join(' + ')), paintSets(el('.sets'), sets, t('team', { a: TEAMS[i] })));
   }));
 }
 const side = (g, group) => group.map(s => el('.person' + (g.coop ? '.team' + s.team : ''), {}, el('span.pfp', {}, paintAvatar(el('.avatar'), nameOf(s.id), avatars[s.id], seedOf(s.id)), g.coop && badge(s.team)), el('span.pname', {}, nameOf(s.id))));
@@ -730,7 +781,7 @@ function drawTable() {
     S.root.classList.toggle('turn', swapping ? swapping.waiting.includes(s.id) : g.phase !== 'over' && g.phase !== 'results' && g.turn === s.id);
     S.root.classList.toggle('away', !p.online);
     const can = myTurn && s.low.length + s.high.length < s.count;
-    if (!g.coop && S.sets.childElementCount !== s.sets.length) S.sets.replaceChildren(...s.sets.map(chip));
+    if (!g.coop) paintSets(S.sets, s.sets, p.name);
     if (!S.mine) S.hand.setAttribute('aria-label', t('cardCount', { name: p.name, n: s.count }));
     updateHand(S, s, can, wait, swapping, T);
   }
@@ -746,6 +797,9 @@ function drawTable() {
   askHost(T, missing);
 
   T.over = g.phase === 'over';
+  if (pairs) { // keep an open window up to date
+    if (T.over || !pairs.from.isConnected) hidePairs(); else showPairs(pairs.from);
+  }
   const seen = !!T.result; // only the first showing is animated
   T.result?.remove();
   T.result = null;

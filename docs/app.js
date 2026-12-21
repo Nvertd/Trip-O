@@ -26,16 +26,20 @@ function el(spec, props = {}, ...kids) {
 }
 
 const toasts = []; // shown one after another, so none is lost
-function toast(text, onShow, ms = 2400) { // onShow runs the moment the message appears
+function toast(text, onShow, gap = 250) { // gap: the pause before the next message // onShow runs the moment the message appears
   if (toasts.some(x => x.text === text) || toasts.length > 5) return onShow?.();
-  toasts.push({ text, onShow, ms });
+  toasts.push({ text, onShow, gap });
   if (toasts.length === 1) nextToast();
 }
-// Looks like every other message, but stays until it is closed. Others show below it.
+// Looks like every other message, but stays until sticky(null). Others show below it.
 let stuck;
 function sticky(text) {
-  stuck?.remove();
-  stuck = text && el('.toast.stay', { role: 'alert' }, el('span', {}, text), el('button', { type: 'button', title: t('close'), ariaLabel: t('close'), onclick: () => sticky(null) }, icon(CROSS)));
+  const old = stuck;
+  if (old) {
+    old.classList.remove('show');
+    setTimeout(() => old.remove(), 300);
+  }
+  stuck = text && el('.toast', { role: 'alert' }, text);
   if (stuck) {
     document.body.append(stuck);
     stuck.offsetWidth; // lets it slide in like the others
@@ -51,8 +55,8 @@ function nextToast() {
   toasts[0].onShow?.();
   setTimeout(() => {
     e.classList.remove('show');
-    setTimeout(() => { toasts.shift(); nextToast(); }, 250);
-  }, toasts[0].ms);
+    setTimeout(() => { toasts.shift(); nextToast(); }, 300 + toasts[0].gap);
+  }, 2400);
 }
 
 // ---- Cards -----------------------------------------------------------------
@@ -483,7 +487,7 @@ small.addEventListener('change', () => table?.place());
 const tableSig = g => g.seats.map(s => s.id + (s.team ?? '')).join();
 function buildTable(g) {
   const mineAt = g.seats.findIndex(s => s.id === state.you), n = g.seats.length;
-  const T = { sig: tableSig(g), swapNo: g.swapNo, newsNo: g.news && g.news.at + ':' + g.news.by, seats: new Map(), cards: [] };
+  const T = { sig: tableSig(g), swapNo: g.swapNo, newsNo: null, seats: new Map(), cards: [] };
   const total = g.middle.length;
 
   T.middle = el('.middle');
@@ -628,29 +632,31 @@ function drawTable() {
   T.debug.replaceChildren(debugTools() ?? '');
 
   const swapping = g.phase === 'swap' ? g.swap : null, ownTeam = g.seats.find(s => s.id === state.you).team;
+  // Your partner said no: stays until every team is done and the results play.
+  const why = g.news && t(g.news.why === 'away' ? 'noSwapAway' : 'noSwapKept', { name: nameOf(g.news.by) });
+  const no = swapping && g.news ? g.news.at + ':' + g.news.by : null, waited = T.newsNo;
+  if (T.newsNo !== no) {
+    T.newsNo = no;
+    sticky(no && why);
+  }
   if (T.swapNo !== g.swapNo) { // a swap has just been settled
     T.swapNo = g.swapNo;
     // Team by team, in order: each message appears together with that team's cards.
     const got = T.inSwap && g.got;
-    for (const { team, ok } of g.results) {
+    const play = () => { for (const { team, ok } of g.results) {
+      if (!ok && team === ownTeam && waited) continue; // you have been reading this one all along
       const mine = ok && got && team === ownTeam;
-      toast(t(!ok ? 'noSwap' : mine ? 'gotCard' : 'teamSwapped', { a: TEAMS[team], n: got }), () => {
+      toast(!ok && team === ownTeam && why ? why : t(!ok ? 'noSwap' : mine ? 'gotCard' : 'teamSwapped', { a: TEAMS[team], n: got }), () => {
         if (table !== T || !ok) return;
         flySwap(T, g, team);
         if (!mine) return;
         T.got = got;
         drawTable();
         setTimeout(() => { T.got = null; if (table === T) drawTable(); }, GOT_MS);
-      }, g.results.length > 1 ? 1500 : 2400);
-    }
+      }, 600);
+    } };
+    setTimeout(play, waited ? 350 : 0); // after the lasting message has slid away
   }
-  // Your partner said no: stays until you close it, or until the next swap or the end.
-  const no = g.news && g.news.at + ':' + g.news.by;
-  if (T.newsNo !== no) {
-    T.newsNo = no;
-    sticky(no && g.phase !== 'over' ? t(g.news.why === 'away' ? 'noSwapAway' : 'noSwapKept', { name: nameOf(g.news.by) }) : null);
-  }
-  if (g.phase === 'over') sticky(null);
   T.inSwap = !!swapping && swapping.mine !== null;
   if (swapping?.mine !== 'wait') T.choice = null;
   if (T.board) drawBoard(T, g);

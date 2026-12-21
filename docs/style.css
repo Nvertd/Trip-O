@@ -49,6 +49,8 @@ h2 { font-size: 1.375rem; font-weight: 800; letter-spacing: -.015em; line-height
 .joinrow { display: flex; gap: 8px; }
 .joinrow .field { text-transform: uppercase; letter-spacing: .12em; }
 .joinrow .field::placeholder { text-transform: none; letter-spacing: 0; }
+.credit { color: var(--muted); font-size: .875rem; }
+.credit a { color: var(--ink); font-weight: 700; text-underline-offset: 3px; }
 .error { color: #a52f10; font-weight: 600; }
 .lobby > div { width: min(100%, 460px); }
 .roster { list-style: none; padding: 0; display: grid; }

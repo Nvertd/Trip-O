@@ -4,6 +4,19 @@ An online card game for 3 to 6 friends. Find three of a kind by flipping cards i
 middle or revealing the lowest or highest card in anyone's hand. Win with two linked
 sets (numbers that add up to 7 or differ by 7) or with the three 7s.
 
+## Credit to the original
+
+Tercet is an unofficial online tribute to **[Trio](https://www.cocktailgames.com/en/game/trio/)**,
+designed by **Kaya Miyano**, first released as *nana*, and published by **Cocktail Games**.
+The way this game plays comes from Trio, and the credit for that design belongs to them.
+
+This project exists so friends can play together online. It is not meant to pass the idea
+off as our own or to replace the original. It has its own name, card design, wording and
+code, and it uses no artwork from Trio. It is not affiliated with or endorsed by
+Kaya Miyano or Cocktail Games. If you enjoy it, please buy the original.
+
+## About this version
+
 There is no build step. The page in `docs/` is served as it is.
 
 ## Try it on your computer

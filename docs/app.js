@@ -127,8 +127,13 @@ function editProfile() {
     el('button.btn.primary', { onclick: () => { saveMe(draft); net?.send({ t: 'profile', ...profile() }); close(); } }, t('save')),
     el('button.btn', { onclick: close }, t('cancel'))));
 }
+// Credit to the original game, with its name linking to the publisher's page.
+function credit(more) {
+  const [before, after] = t('credit', { game: '\u0000' }).split('\u0000');
+  return el('p.credit', {}, before, el('a', { href: 'https://www.cocktailgames.com/en/game/trio/', target: '_blank', rel: 'noopener' }, 'Trio'), after, more ? ' ' + t('creditMore') : '');
+}
 function howTo() {
-  dialog(el('h2', {}, t('howTo')), el('dl', {}, t('rules').map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))),
+  dialog(el('h2', {}, t('howTo')), el('dl', {}, t('rules').map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))), credit(true),
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
 }
 
@@ -221,7 +226,7 @@ function home(error) {
         ? el('button.btn.primary', { onclick: () => enter(invited, false) }, t('joinRoom', { code: invited }))
         : [el('button.btn.primary', { onclick: () => enter(newCode(), true) }, t('createRoom')),
            el('form.joinrow', { onsubmit: join }, field, el('button.btn', {}, t('join')))],
-      el('button.link', { onclick: howTo }, t('howTo'))))));
+      el('button.link', { onclick: howTo }, t('howTo'))), credit())));
 }
 
 // ---- Lobby -----------------------------------------------------------------

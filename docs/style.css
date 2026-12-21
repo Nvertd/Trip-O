@@ -9,7 +9,7 @@
   --pick: #fbc02d; --on-pick: #202225; --turn: #c950e8; --focus: #8ea1ff;
   /* Card numbers, lightened only where a dark card needs it */
   --face: #1e1f22; --face-line: #5d6470; --chip: #1e1f22;
-  --n1: #c55ecf; --n2: #c67240; --n3: #5e88cf; --n4: #db6252; --n5: #cb659a; --n6: #81b854; --n7: #bf8d21; --n8: #509845; --n9: #e1587a; --n10: #f0ac24; --n11: #d6cd1e; --n12: #38b08e;
+  --n1: #c55ecf; --n2: #df7926; --n3: #4373c7; --n4: #df534e; --n5: #e34f9b; --n6: #89c658; --n7: #a4791e; --n8: #3f9b31; --n9: #d12959; --n10: #e0990b; --n11: #cad61f; --n12: #38b08e;
   --cw: clamp(50px, min(9.4vh, 6vw), 84px);   /* middle card width */
   --hw: clamp(50px, min(9.4vh, 7vw), 84px);   /* own hand card width */
   --ease: cubic-bezier(.3, .7, .2, 1);

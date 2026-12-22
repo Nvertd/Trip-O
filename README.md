@@ -26,7 +26,7 @@ The game speaks English, Traditional Chinese and Japanese. It follows the device
 language, and players can switch with the globe button.
 
 At the table, the **Settings** button holds connection info, ending the game (host only)
-and leaving. It closes by itself after 3 seconds.
+and leaving. It closes by itself after 2.5 seconds.
 
 There is no build step. The page in `docs/` is served as it is.
 

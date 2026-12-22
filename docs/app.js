@@ -385,7 +385,7 @@ function quit(error) {
 }
 // One place for everything at the table that isn't part of playing.
 const option = (path, label, go, cls = '') => el('button.btn.option' + cls, { type: 'button', onclick: e => { e.currentTarget.closest('dialog').close(); go(); } }, icon(path), label);
-const SETTINGS_MS = 3000; // the window closes by itself after this long
+const SETTINGS_MS = 2500; // the window closes by itself after this long
 function settings() {
   const d = dialog(el('h2', {}, t('settings')), el('.options', {}, option(SIGNAL, t('connInfo'), connInfo), table.end, option(EXIT, t('leave'), leave, '.danger')),
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
@@ -756,8 +756,7 @@ function swapStatus(g, sw, choice) {
 // The host can end the wait. It cannot be closed: it goes away when everyone is back.
 function askHost(T, missing) {
   clearTimeout(T.asking);
-  const names = missing.join(t('sep'));
-  if (!names || state.you !== state.host) {
+  if (!missing.length || state.you !== state.host) {
     T.ask?.remove();
     T.ask = null;
     return;
@@ -765,7 +764,8 @@ function askHost(T, missing) {
   const show = () => {
     if (table !== T) return;
     T.ask?.remove();
-    T.ask = el('.ask', { role: 'alertdialog', ariaLabel: t('leftGame', { names }) }, el('h2', {}, t('leftGame', { names })), el('p', {}, t('leftText')),
+    T.ask = el('.ask', { role: 'alertdialog', ariaLabel: t('waitPlayers') }, el('h2', {}, t('waitPlayers')),
+      el('.missing', {}, missing.map(id => el('.member', {}, paintAvatar(el('.avatar'), nameOf(id), avatars[id], seedOf(id)), el('span', {}, nameOf(id))))), el('p.muted', {}, t('waitText')),
       el('button.btn.danger', { onclick: () => net.send({ t: 'lobby' }) }, t('backToRoom')));
     T.view.append(T.ask);
   };
@@ -776,7 +776,7 @@ function drawTable() {
   const g = state.game, sig = tableSig(g);
   const redeal = table && g.phase !== 'over' && table.over;
   if (!table || table.sig !== sig || redeal) table = buildTable(g);
-  const missing = g.phase === 'over' ? [] : g.seats.filter(s => !state.players.find(p => p.id === s.id)?.online).map(s => nameOf(s.id));
+  const missing = g.phase === 'over' ? [] : g.seats.filter(s => !state.players.find(p => p.id === s.id)?.online).map(s => s.id);
   const paused = missing.length > 0;
   const T = table, myTurn = !paused && g.phase === 'turn' && g.turn === state.you;
   const wait = g.phase === 'miss' ? MISS_MS : g.phase === 'hit' ? HIT_MS : 0;
@@ -838,7 +838,7 @@ function drawTable() {
 
   const name = nameOf(g.turn), n = g.shown[0];
   T.status.replaceChildren(...(
-    g.phase === 'over' ? [] : paused ? [t('waitRejoin', { names: missing.join(t('sep')) })] : g.phase === 'results' ? [t('swapResults')] : swapping ? swapStatus(g, swapping, T.choice) : g.phase === 'miss' ? [t('miss')] : g.phase === 'hit' ? [t('hit', { n })]
+    g.phase === 'over' ? [] : paused ? [t('waitRejoin', { names: missing.map(nameOf).join(t('sep')) })] : g.phase === 'results' ? [t('swapResults')] : swapping ? swapStatus(g, swapping, T.choice) : g.phase === 'miss' ? [t('miss')] : g.phase === 'hit' ? [t('hit', { n })]
     : myTurn ? [n ? t('find', { n }) : t('yourTurn'), el('small', {}, t('pickAny'))]
     : [t('turnOf', { name })]));
 

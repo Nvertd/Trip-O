@@ -59,7 +59,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .avatar { --s: 52px; width: var(--s); height: var(--s); border-radius: 50%; flex: none; display: grid; place-items: center; overflow: hidden; font-weight: 800; font-size: calc(var(--s) * .4); color: #fff; background: var(--ink) center / cover; }
 
 /* ---- Home and lobby ---- */
-.home { min-height: 100dvh; display: grid; place-items: center; padding: 64px 20px 32px; } /* clear of the corner buttons */
+.home { min-height: 100dvh; display: grid; place-items: center; position: relative; padding: 64px 20px 32px; } /* clear of the corner buttons */
 .homebox { width: min(100%, 380px); display: grid; gap: 28px; }
 .brand { display: grid; gap: 10px; }
 .brand .fan { display: flex; height: 112px; margin-bottom: 14px; --w: 72px; }
@@ -104,6 +104,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 
 .corner { position: absolute; top: 8px; right: 16px; display: flex; }
 .corner.left { right: auto; left: 16px; }
+.corner.low { top: auto; bottom: 8px; }
 .corner a { color: inherit; }
 .lobby .corner.left svg { transform: scaleX(-1); } /* the arrow points out of the room */
 .icon { display: grid; place-items: center; }
@@ -349,6 +350,8 @@ dialog .options { display: grid; gap: 10px; }
 .option { display: flex; align-items: center; gap: 12px; min-height: 52px; text-align: left; }
 dialog dl { display: grid; gap: 14px; }
 dialog dt { font-weight: 800; }
+.changes ul { padding-left: 18px; display: grid; gap: 4px; margin-top: 4px; }
+.changes li::marker { color: var(--muted); }
 dialog .pairs { display: grid; gap: 8px; }
 .toast { white-space: pre-line; position: fixed; left: 50%; top: 14px; transform: translate(-50%, calc(-100% - 24px)); visibility: hidden; width: max-content; text-align: center; background: var(--solid); color: var(--on-solid); font-weight: 600; padding: 10px 18px; border-radius: 10px; transition: transform .18s var(--ease), visibility .18s; /* leaves quickly, so the next can follow */ z-index: 20; max-width: calc(100vw - 32px); }
 .toast.show { transform: translate(-50%, 0); visibility: visible; transition-duration: .3s; }

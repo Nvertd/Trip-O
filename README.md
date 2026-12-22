@@ -84,6 +84,7 @@ The target repository is set in `docs/config.js`.
 | `docs/net.js` | The two connection methods |
 | `docs/config.js` | The switch between them |
 | `docs/app.js`, `docs/style.css` | Interface |
+| `docs/changes.js` | The change log on the home page: add what players would notice |
 | `docs/names.js` | Word lists for random default names |
 | `docs/strings.js` | All text, ready for more languages |
 | `worker/index.js` | Cloudflare wrapper around `room.js` |

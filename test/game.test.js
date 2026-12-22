@@ -1,3 +1,4 @@
+import { CHANGES } from '../docs/changes.js';
 import { STRINGS, matchLanguage } from '../docs/strings.js';
 import { readFileSync } from 'node:fs';
 import { FIRST, SECOND, randomName } from '../docs/names.js';
@@ -560,6 +561,12 @@ test('bots: never use a hidden card, take a sure win, and forget only below leve
   for (const i of [0, 1, 2]) sawCard(mind, SKILL[5], { m: i }, 7, false);
   while (g.phase === 'turn') assert.ok(reveal(g, 'a', chooseMove(viewFor(g, 'a'), 'a', mind, SKILL[5], mind.facts).move));
   assert.deepEqual(g.shown, [7, 7, 7]);
+});
+
+test('change log: newest first, and complete in every language', () => {
+  const dates = CHANGES.map(c => c.date);
+  assert.deepEqual(dates, [...new Set(dates)].sort().reverse());
+  for (const c of CHANGES) for (const tag of Object.keys(STRINGS)) assert.equal(c[tag]?.length, c.en.length, c.date + ' ' + tag);
 });
 
 test('every language has every text, with the same blanks to fill in', () => {

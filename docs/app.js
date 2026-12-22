@@ -258,9 +258,11 @@ function howTo() {
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
 }
 
+// A timeline: the date is written once, beside the first change of its day.
 function changeLog() {
-  const day = new Intl.DateTimeFormat(language(), { dateStyle: 'long', timeZone: 'UTC' });
-  dialog(el('h2', {}, t('changeLog')), el('dl.changes', {}, CHANGES.map(c => el('div', {}, el('dt', {}, day.format(new Date(c.date))), el('dd', {}, el('ul', {}, c[language()].map(x => el('li', {}, x))))))),
+  const day = new Intl.DateTimeFormat(language(), { year: 'numeric', month: language() === 'en' ? 'short' : 'numeric', day: 'numeric', timeZone: 'UTC' });
+  dialog(el('h2', {}, t('changeLog')), el('ol.timeline', { tabIndex: 0 }, CHANGES.flatMap(c => c[language()].map((title, i) =>
+    el('li', {}, el('time', { dateTime: c.date }, i ? '' : day.format(new Date(c.date))), el('span', {}, title))))),
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
 }
 

@@ -350,8 +350,12 @@ dialog .options { display: grid; gap: 10px; }
 .option { display: flex; align-items: center; gap: 12px; min-height: 52px; text-align: left; }
 dialog dl { display: grid; gap: 14px; }
 dialog dt { font-weight: 800; }
-.changes ul { padding-left: 18px; display: grid; gap: 4px; margin-top: 4px; }
-.changes li::marker { color: var(--muted); }
+.timeline { list-style: none; padding: 0; max-height: min(440px, calc(100dvh - 220px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.timeline li { display: grid; grid-template-columns: 84px 1fr; gap: 36px; padding: 13px 8px 13px 0; position: relative; }
+.timeline time { text-align: right; color: var(--muted); font-size: .875rem; line-height: 1.45rem; white-space: nowrap; }
+.timeline li::before { content: ""; position: absolute; left: 101px; top: 0; bottom: 0; width: 2px; background: var(--ink); } /* the line */
+.timeline li::after { content: ""; position: absolute; left: 95px; top: calc(13px + .725rem - 7px); width: 14px; height: 14px; border-radius: 50%; background: var(--ink); } /* and its dots */
+.timeline li:last-child::before { bottom: auto; height: calc(13px + .725rem); }
 dialog .pairs { display: grid; gap: 8px; }
 .toast { white-space: pre-line; position: fixed; left: 50%; top: 14px; transform: translate(-50%, calc(-100% - 24px)); visibility: hidden; width: max-content; text-align: center; background: var(--solid); color: var(--on-solid); font-weight: 600; padding: 10px 18px; border-radius: 10px; transition: transform .18s var(--ease), visibility .18s; /* leaves quickly, so the next can follow */ z-index: 20; max-width: calc(100vw - 32px); }
 .toast.show { transform: translate(-50%, 0); visibility: visible; transition-duration: .3s; }

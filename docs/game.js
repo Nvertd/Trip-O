@@ -23,7 +23,7 @@ export function newGame(ids, first = 0, teams = null) {
   const seats = ids.map((id, i) => ({
     id, team: teams ? teams[i] : null, got: null, hand: deck.splice(0, size).sort((a, b) => a - b), lo: 0, hi: 0, sets: [],
   }));
-  const g = { seats, middle: deck, up: [], turn: first, shown: [], phase: 'turn', winner: null, winSets: null, coop: !!teams, swap: null, swapNo: 0, swapped: [], results: [] };
+  const g = { seats, middle: deck, up: [], at: [], taken: null, turn: first, shown: [], phase: 'turn', winner: null, winSets: null, coop: !!teams, swap: null, swapNo: 0, swapped: [], results: [] };
   if (teams) openSwap(g, null);
   return g;
 }
@@ -67,28 +67,37 @@ export function pickSwap(g, id, i) {
   g.phase = 'results'; // play waits while the results are shown
   return true;
 }
+// Play also waits while a collected set flies to its new owner.
+export function hold(g) {
+  g.next = g.phase;
+  g.phase = 'collect';
+}
 export function resume(g) {
-  if (g.phase === 'results') g.phase = 'turn';
+  if (g.phase === 'collect') g.phase = g.next;
+  else if (g.phase === 'results') g.phase = 'turn';
 }
 const setsOf = (g, s) => (g.coop ? g.seats.filter(x => x.team === s.team).flatMap(x => x.sets) : s.sets);
 
 // Returns true if the move was legal and has been applied.
 export function reveal(g, playerId, move) {
   if (g.phase !== 'turn' || g.seats[g.turn].id !== playerId) return false;
-  let n;
+  let n, at; // at: the place of the card, counted as the cards lie now
   if (move.t === 'flip') {
     const i = move.i;
     if (!Number.isInteger(i) || g.middle[i] == null || g.up.includes(i)) return false;
     g.up.push(i);
     n = g.middle[i];
+    at = { m: i };
   } else if (move.t === 'ask') {
     const s = g.seats.find(x => x.id === move.id);
     if (!s || s.lo + s.hi >= s.hand.length) return false;
-    if (move.end === 'low') n = s.hand[s.lo++];
-    else if (move.end === 'high') n = s.hand[s.hand.length - 1 - s.hi++];
+    if (move.end === 'low') at = { id: s.id, p: s.lo++ };
+    else if (move.end === 'high') at = { id: s.id, p: s.hand.length - 1 - s.hi++ };
     else return false;
+    n = s.hand[at.p];
   } else return false;
   g.shown.push(n);
+  (g.at ??= []).push(at);
   if (n !== g.shown[0]) g.phase = 'miss';
   else if (g.shown.length === 3) g.phase = 'hit';
   return true;
@@ -111,9 +120,11 @@ export function settle(g) {
     g.middle = g.middle.map((n, i) => (g.up.includes(i) ? null : n));
     for (const s of g.seats) s.hand = s.hand.slice(s.lo, s.hand.length - s.hi);
     g.seats[g.turn].sets.push(g.shown[0]);
+    g.taken = { no: (g.taken?.no ?? 0) + 1, n: g.shown[0], by: g.seats[g.turn].id, at: g.at }; // so everyone can watch them go
   }
   for (const s of g.seats) s.lo = s.hi = 0;
   g.up = [];
+  g.at = [];
   g.shown = [];
   const by = g.seats[g.turn], won = hit && winningSets(setsOf(g, by));
   if (won) {
@@ -131,7 +142,7 @@ export function settle(g) {
 export function viewFor(g, id) {
   const me = g.seats.find(s => s.id === id);
   return {
-    phase: g.phase, turn: g.seats[g.turn].id, winner: g.winner, winSets: g.winSets, shown: g.shown,
+    phase: g.phase, turn: g.seats[g.turn].id, winner: g.winner, winSets: g.winSets, shown: g.shown, taken: g.taken ?? null,
     coop: g.coop, swapNo: g.swapNo, swapped: g.swapped ?? [], // which teams swapped, never which cards
     got: me?.got ?? null,
     results: g.results ?? [], // every team that could swap, in order, once all are done

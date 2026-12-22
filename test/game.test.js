@@ -334,6 +334,31 @@ test('play is held until the last swap result has been shown', () => {
   assert.equal(g.shown.length, 1);
 });
 
+test('a collected set: everyone learns where its cards were, and play waits while they fly', () => {
+  const timers = [];
+  let room = new Room({ send() {}, save() {}, later: (fn, ms) => { const x = { fn, ms, on: true }; timers.push(x); return () => { x.on = false; }; } });
+  const key = i => 'secret-key-number-' + i, live = () => timers.filter(x => x.on).at(-1);
+  for (let i = 0; i < 3; i++) room.join(key(i), { name: 'P' + i, create: i === 0 });
+  room.message(key(0), { t: 'start' });
+  const g = room.game, a = g.seats[g.turn], b = g.seats[(g.turn + 1) % 3], who = id => room.players.find(p => p.id === id).key;
+  g.middle = [9, 1, 2, 3, 4, 5, 6, 7, 8];
+  a.hand = [2, 3, 4, 5, 6, 7, 8, 9, 12];
+  b.hand = [1, 1, 3, 4, 5, 6, 8, 10, 11];
+  room.message(who(a.id), { t: 'flip', i: 1 });
+  room.message(who(a.id), { t: 'ask', id: b.id, end: 'low' });
+  room.message(who(a.id), { t: 'ask', id: b.id, end: 'low' });
+  assert.equal(viewFor(g, b.id).taken, null);
+  live().fn();
+  assert.equal(g.phase, 'collect');
+  assert.deepEqual(viewFor(g, b.id).taken, { no: 1, n: 1, by: a.id, at: [{ m: 1 }, { id: b.id, p: 0 }, { id: b.id, p: 1 }] });
+  assert.equal(live().ms, 1000);
+  room.message(who(b.id), { t: 'flip', i: 0 });
+  assert.equal(g.shown.length, 0, 'too early');
+  live().fn();
+  room.message(who(b.id), { t: 'flip', i: 0 });
+  assert.deepEqual(g.shown, [9]);
+});
+
 test('people who left never block new ones: the longest away gives up the place', () => {
   const real = Date.now;
   let now = 1000;

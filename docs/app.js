@@ -3,7 +3,7 @@ import { connect, playersHere, trace, VERSION } from './net.js';
 import { t, LANGUAGES, language, setLanguage } from './strings.js';
 import { randomName } from './names.js';
 import { BACKEND, LOG_REPO, LOG_BRANCH, GAMES_URL } from './config.js';
-import { cleanName, NAME_MAX, MISS_MS, HIT_MS, MESSAGE_MS, BETWEEN_MS } from './room.js';
+import { cleanName, NAME_MAX, MISS_MS, HIT_MS, COLLECT_MS, MESSAGE_MS, BETWEEN_MS } from './room.js';
 import { LEVELS, PRESETS, TRAITS, TRAIT_MAX, levelOf } from './bot.js';
 import qrcode from './vendor/qrcode.js';
 
@@ -635,7 +635,7 @@ small.addEventListener('change', () => table?.place());
 const tableSig = g => g.seats.map(s => s.id + (s.team ?? '')).join();
 function buildTable(g) {
   const mineAt = g.seats.findIndex(s => s.id === state.you), n = g.seats.length;
-  const T = { sig: tableSig(g), swapNo: g.swapNo, newsNo: null, seats: new Map(), cards: [] };
+  const T = { sig: tableSig(g), swapNo: g.swapNo, takenNo: g.taken?.no ?? 0, newsNo: null, seats: new Map(), cards: [] };
   const total = g.middle.length;
 
   T.middle = el('.middle');
@@ -812,6 +812,32 @@ function flySwap(T, g, team) {
     ], { duration: FLY_MS, easing: 'ease-in-out', fill: 'both' }).finished.finally(() => card.remove());
   }
 }
+// Where each card of a set lies on the table, read before they are taken away.
+function lift(T, at) {
+  return at.map(({ m, id, p }) => {
+    const c = id === undefined ? T.cards[m] : T.seats.get(id)?.cards[p];
+    if (!c) return null;
+    c.classList.add('lifted'); // the flying copy takes over from here
+    return c.querySelector('.inner').getBoundingClientRect();
+  }).filter(r => r?.width);
+}
+// The three cards fly, one just behind the other, and land on target.
+function flySet(n, from, target, size, onLand) {
+  const to = target.getBoundingClientRect(), gap = 80, x = to.left + to.width / 2, y = to.top + to.height / 2;
+  const full = Math.max(46, size(to), ...from.map(r => r.width)); // drawn at the largest size, so the print stays in proportion
+  const flights = from.map((r, i) => {
+    const card = el('.flying.set', { ariaHidden: 'true' }, faceUp(n)), cx = r.left + r.width / 2, cy = r.top + r.height / 2, start = Math.max(.5, r.width / full), end = size(to) / full;
+    card.style.setProperty('--w', full + 'px');
+    const at = (x, y, scale) => `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${scale})`;
+    document.body.append(card);
+    return card.animate([
+      { transform: at(cx, cy, start), easing: 'ease-out' },
+      { transform: at(cx, cy - 10, start * 1.12), offset: .2, easing: 'cubic-bezier(.5, 0, .3, 1)' },
+      { transform: at(x, y, end) },
+    ], { duration: COLLECT_MS - 100 - 2 * gap, delay: i * gap, fill: 'both' }).finished.finally(() => card.remove());
+  });
+  Promise.allSettled(flights).then(onLand);
+}
 function swapStatus(g, sw, choice) {
   const partner = g.seats.find(s => s.id !== state.you && s.team === g.seats.find(x => x.id === state.you).team);
   const keep = el('button.btn.keep', { onclick: () => net.send({ t: 'swap', i: -1 }) }, icon(CROSS), t('keep')), name = nameOf(partner.id);
@@ -847,6 +873,10 @@ function drawTable() {
   const missing = g.phase === 'over' ? [] : g.seats.filter(s => !state.players.find(p => p.id === s.id)?.online).map(s => s.id);
   const paused = missing.length > 0;
   const T = table, myTurn = !paused && g.phase === 'turn' && g.turn === state.you;
+  const fresh = g.taken && g.taken.no !== T.takenNo ? g.taken : null;
+  if (g.taken) T.takenNo = g.taken.no;
+  const flight = fresh && !matchMedia('(prefers-reduced-motion: reduce)').matches ? lift(T, fresh.at) : [];
+  if (flight.length) T.landing = fresh.no;
   const wait = g.phase === 'miss' ? MISS_MS : g.phase === 'hit' ? HIT_MS : 0;
   T.end.hidden = state.you !== state.host || g.phase === 'over';
   T.debug.replaceChildren(debugTools() ?? '');
@@ -896,7 +926,7 @@ function drawTable() {
     const S = T.seats.get(s.id), p = state.players.find(x => x.id === s.id);
     paintAvatar(S.avatar, p.name, avatars[s.id], seedOf(s.id));
     S.name.textContent = p.name;
-    S.root.classList.toggle('turn', swapping ? swapping.waiting.includes(s.id) : g.phase !== 'over' && g.phase !== 'results' && g.turn === s.id);
+    S.root.classList.toggle('turn', swapping ? swapping.waiting.includes(s.id) : g.phase !== 'over' && g.phase !== 'results' && (g.phase === 'collect' ? g.taken.by : g.turn) === s.id);
     S.root.classList.toggle('away', !p.online);
     const can = myTurn && s.low.length + s.high.length < s.count;
     if (!g.coop) paintSets(S.sets, s.sets, p.name);
@@ -906,7 +936,7 @@ function drawTable() {
 
   const name = nameOf(g.turn), n = g.shown[0];
   T.status.replaceChildren(...(
-    g.phase === 'over' ? [] : paused ? [t('waitRejoin', { names: missing.map(nameOf).join(t('sep')) })] : g.phase === 'results' ? [t('swapResults')] : swapping ? swapStatus(g, swapping, T.choice) : g.phase === 'miss' ? [t('miss')] : g.phase === 'hit' ? [t('hit', { n })]
+    g.phase === 'over' ? [] : paused ? [t('waitRejoin', { names: missing.map(nameOf).join(t('sep')) })] : g.phase === 'results' ? [t('swapResults')] : swapping ? swapStatus(g, swapping, T.choice) : g.phase === 'miss' ? [t('miss')] : g.phase === 'hit' ? [t('hit', { n })] : g.phase === 'collect' ? [t('hit', { n: g.taken.n })]
     : myTurn ? [n ? t('find', { n }) : t('yourTurn'), el('small', {}, t('pickAny'))]
     : [t('turnOf', { name })]));
 
@@ -938,6 +968,21 @@ function drawTable() {
         : el('.waiting', {}, el('p.muted', {}, t('waitAgain')), el('button.link', { onclick: leave }, t('leave')))));
     T.view.append(T.result);
   }
+  // The set appears where it belongs once its cards have landed: in the win window, or
+  // beside the player's name. In co-op the team's list is elsewhere, so they go to the player.
+  const S = g.taken && T.seats.get(g.taken.by), big = T.over && T.result.querySelectorAll('.big .card')[g.winSets.indexOf(g.taken?.n)];
+  const spot = T.landing ? big || [...(g.coop ? T.board.querySelector(`.boardrow.team${g.seats.find(s => s.id === g.taken.by).team} .sets`) : S.sets).children].find(x => x.textContent === String(g.taken.n)) : null;
+  for (const x of T.view.querySelectorAll('.landing')) if (x !== spot) x.classList.remove('landing');
+  spot?.classList.add('landing');
+  if (!flight.length) return;
+  const box = T.over && T.result.querySelector('.result');
+  if (box) box.style.animation = 'none'; // measured where it will come to rest
+  flySet(fresh.n, flight, big || (g.coop ? S.avatar : spot), r => (big ? r.width : Math.min(r.width, r.height)), () => {
+    if (T.landing !== fresh.no) return;
+    T.landing = null;
+    for (const x of T.view.querySelectorAll('.landing')) { x.classList.remove('landing'); x.classList.add('landed'); }
+  });
+  if (box) box.style.animation = '';
 }
 
 function render() {

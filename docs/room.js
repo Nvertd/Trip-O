@@ -1,11 +1,12 @@
 // The referee: one Room per game code. It runs unchanged in the host's browser
 // ('peer') or inside a Durable Object ('cloudflare').
-import { newGame, reveal, settle, viewFor, pickSwap, resume, shuffle, winsNow, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { newGame, reveal, settle, viewFor, pickSwap, hold, resume, shuffle, winsNow, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { SKILL, LEVELS, PRESETS, TRAITS, TRAIT_MAX, skillOf, levelOf, newMind, sawCard, turnPassed, handsSwapped, chooseMove, chooseSwap } from './bot.js';
 import { randomName } from './names.js';
 
 export const MISS_MS = 2400; // how long a mismatch stays visible
 export const HIT_MS = 1700;
+export const COLLECT_MS = 1000; // a collected set flying to its new owner
 export const MESSAGE_MS = 2400; // one swap result on screen
 export const BETWEEN_MS = 200; // and the pause before the next
 const resultsMs = n => n * MESSAGE_MS + (n - 1) * BETWEEN_MS + 400;
@@ -343,16 +344,20 @@ export class Room {
   schedule() {
     this.cancel?.();
     const phase = this.game?.phase;
-    if (phase === 'results') {
+    if (phase === 'results' || phase === 'collect') {
       this.cancel = this.later(() => {
         resume(this.game);
         this.push();
-      }, resultsMs(this.game.results.length));
+      }, phase === 'collect' ? COLLECT_MS : resultsMs(this.game.results.length));
       return;
     }
     if (phase !== 'miss' && phase !== 'hit') return;
     this.cancel = this.later(() => {
       this.finish();
+      if (phase === 'hit' && this.game.phase !== 'over') {
+        hold(this.game);
+        this.schedule();
+      }
       this.push();
     }, phase === 'hit' ? HIT_MS : MISS_MS);
   }

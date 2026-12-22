@@ -239,6 +239,11 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .seat .hand .counts .back::after { font-weight: 800; font-size: 1rem; }
 .flying { position: fixed; left: 0; top: 0; width: 46px; height: 64px; z-index: 9; pointer-events: none; --w: 46px; }
 .flying .side { box-shadow: 0 0 0 1.5px var(--face-line), 0 8px 22px #0007; }
+.flying.set { z-index: 11; width: var(--w); height: calc(var(--w) * 1.4); }
+.lifted, .hand .card.lifted { opacity: 0 !important; transition-property: width, margin; }
+.landing { opacity: 0; }
+.landed { animation: landed .3s var(--ease); }
+@keyframes landed { from { transform: scale(1.25); } }
 @keyframes readysmall { 0%, 100% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--pick); } 50% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px color-mix(in srgb, var(--pick) 65%, var(--bg)); } }
 
 .mine { display: grid; justify-items: center; gap: 14px; padding: 10px 16px max(18px, env(safe-area-inset-bottom)); }

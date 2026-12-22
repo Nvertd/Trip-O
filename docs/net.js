@@ -5,7 +5,7 @@ import { BACKEND, WORKER_URL, PEER_OPTIONS } from './config.js';
 import { Room } from './room.js';
 
 // Raise this whenever the messages between players change.
-export const VERSION = 20;
+export const VERSION = 21;
 
 // ---- Connection report -----------------------------------------------------
 // A plain list of what happened while connecting. It never contains names, keys
@@ -102,7 +102,7 @@ function asPeerHost({ code, key, profile, create, debug, onMessage, onStatus }) 
 
   const room_ = () => {
     const saved = create ? null : readSnapshot(code);
-    if (saved) for (const p of saved.players) p.online = false;
+    if (saved) for (const p of saved.players) p.online = !!p.bot;
     const deliver = (to, msg) => {
       if (to === key) queueMicrotask(() => closed || onMessage(structuredClone(msg)));
       else {

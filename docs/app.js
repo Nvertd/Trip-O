@@ -4,6 +4,7 @@ import { t, LANGUAGES, language, setLanguage } from './strings.js';
 import { randomName } from './names.js';
 import { BACKEND, LOG_REPO, LOG_BRANCH, GAMES_URL } from './config.js';
 import { cleanName, NAME_MAX, MISS_MS, HIT_MS, MESSAGE_MS, BETWEEN_MS } from './room.js';
+import { LEVELS } from './bot.js';
 import qrcode from './vendor/qrcode.js';
 
 const BUILD = document.querySelector('meta[name=build]')?.content || 'unknown'; // changes with every update
@@ -73,6 +74,7 @@ const CROSS = '<path d="M6 6l12 12M18 6L6 18"/>';
 const STOP = '<circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx=".5"/>';
 const DICE = '<rect x="4" y="4" width="16" height="16" rx="3.500"/><path d="M9 9v.01M15 9v.01M12 12v.01M9 15v.01M15 15v.01"/>';
 const HOUSE = '<path d="M3.500 11.500 12 4l8.500 7.500M6 9.500V20h12V9.500M10 20v-5.500h4V20"/>';
+const ROBOT = '<path d="M12 8V4.500M9.500 13v1M14.500 13v1M2.500 12v3M21.500 12v3"/><rect x="5.500" y="8" width="13" height="11" rx="2.500"/>';
 const PEN = '<path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/>', CROWN = '<path d="M4 18h16M4.5 14.5 3 6.5l5 3.5 4-6 4 6 5-3.5-1.5 8z"/>';
 const SLIDERS = '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>';
 const EXIT = '<path d="M14 4H6v16h8M11 12h10M17.5 8.5 21 12l-3.5 3.5"/>', BUG = '<path d="M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM4 8l4 2M20 8l-4 2M3.5 13H8M16 13h4.5M4 19l4-2M20 19l-4-2"/>';
@@ -374,7 +376,7 @@ function onMessage(msg) {
 // The way back to a room lasts this long after leaving it.
 const BACK_MS = 10 * 60 * 1000;
 addEventListener('pagehide', () => { if (state) store.set('lastAt' + mySlot, Date.now()); });
-const alone = () => !state.players.some(p => p.online && p.id !== state.you);
+const alone = () => !state.players.some(p => p.online && !p.bot && p.id !== state.you);
 function quit(error) {
   if (state) {
     store.set('lastAt' + mySlot, Date.now());
@@ -519,6 +521,20 @@ const seedOf = id => Number(id.slice(1)) - 1;
 const TEAMS = 'ABC';
 const badge = team => el('span.badge.team' + team, { title: t('team', { a: TEAMS[team] }) }, TEAMS[team]);
 
+// Bots are added by the host, and share one level from 1 to 5.
+function botPicker(host) {
+  const bots = state.players.some(p => p.bot);
+  if (!host && !bots) return null;
+  const add = host && state.players.length < MAX_PLAYERS && el('button.btn.addbot', { type: 'button', onclick: () => net.send({ t: 'bot' }) }, icon(ROBOT), t('addBot'));
+  if (!bots) return add || null;
+  const slider = el('input', { type: 'range', min: 1, max: LEVELS, step: 1, value: state.level, disabled: !host, ariaLabel: t('botLevel') });
+  const label = el('output', {}, `${state.level} / ${LEVELS}`);
+  slider.oninput = () => { label.textContent = `${slider.value} / ${LEVELS}`; };
+  slider.onchange = () => net.send({ t: 'level', level: Number(slider.value) });
+  return el('.bots' + (add ? '' : '.full'), {}, el('.level', {}, el('.levelname', {}, el('span', {}, t('botLevel')), label), slider,
+    el('.notches', { ariaHidden: 'true' }, Array.from({ length: LEVELS }, () => el('i')))), add);
+}
+
 function modePicker(host, online) {
   if (online !== 4 && online !== 6) return el('p.tip', {}, t('coopTip'));
   const option = (coop, label) => el('button', { type: 'button', ariaPressed: String(state.coop === coop), disabled: !host, onclick: () => net.send({ t: 'mode', coop }) }, label);
@@ -544,7 +560,7 @@ function lobby() {
   const inTeam = p => state.coop && (online === 4 || online === 6) && state.teams[p.id] !== undefined ? '.team' + state.teams[p.id] : '';
   const act = (path, label, onclick) => el('button.act', { type: 'button', title: label, ariaLabel: label, onclick }, icon(path));
   const rows = state.players.map(p => el('li' + (p.online ? '' : '.gone'), {},
-    paintAvatar(el('.avatar'), p.name, avatars[p.id], seedOf(p.id)),
+    paintAvatar(el('.avatar', p.bot ? { title: t('bot'), role: 'img', ariaLabel: t('bot') } : {}), p.name, avatars[p.id], seedOf(p.id)),
     el('span.who' + inTeam(p), {}, p.name),
     p.id === state.host && el('span.crown', { title: t('host'), role: 'img', ariaLabel: t('host') }, icon(CROWN)),
     !p.online && el('small.muted', {}, t('offline')),
@@ -552,8 +568,9 @@ function lobby() {
       : host && act(CROSS, t('removePlayer', { name: p.name }), () => net.send({ t: 'kick', id: p.id }))));
   while (rows.length < MIN_PLAYERS) rows.push(el('li.empty', {}, el('.avatar'), el('span.who', {}, t('openSeat'))));
   const coop = state.coop && (online === 4 || online === 6);
-  const ready = !coop || state.players.every(p => !p.online || state.teams[p.id] !== undefined);
+  const ready = !coop || state.players.every(p => !p.online || p.bot || state.teams[p.id] !== undefined);
   const exit = el('button.link.iconbtn', { type: 'button', title: t('leave'), ariaLabel: t('leave'), onclick: leave }, icon(EXIT));
+  const sliding = document.activeElement?.type === 'range'; // so the arrow keys keep working
   screen(el('.home.lobby', {}, el('.corner.left', {}, exit), el('.corner', {}, debugTools(),
     el('button.btn.howto', { type: 'button', onclick: howTo }, t('howTo')),
     el('button.link.iconbtn', { type: 'button', title: t('connInfo'), ariaLabel: t('connInfo'), onclick: connInfo }, icon(SIGNAL)), languageButton(), themeButton()), el('div.homebox', {},
@@ -561,9 +578,11 @@ function lobby() {
       el('button.qrbtn', { type: 'button', title: t('copyLink'), ariaLabel: t('copyLink'), onclick: copyLink }, qr(), el('small.muted', {}, t('clickCopy'))),
       el('div', {}, el('.coderow', {}, el('h1', {}, code), el('button.iconbtn', { type: 'button', title: t('copyCode'), ariaLabel: t('copyCode'), onclick: copyCode }, icon(COPY))), el('p.muted', {}, t('scanShort')))),
     el('ul.roster' + (rows.length > 3 ? '.two' : ''), {}, rows),
+    botPicker(host),
     modePicker(host, online),
     host && el('button.btn.primary', { disabled: online < MIN_PLAYERS || !ready, onclick: () => net.send({ t: 'start' }) }, t('start')),
     el('p.muted', {}, online < MIN_PLAYERS ? t('needPlayers') : host && !ready ? t('needTeams') : host ? `${online} / ${MAX_PLAYERS}` : t('waitHost', { name: nameOf(state.host) })))));
+  if (sliding) $app.querySelector('input[type=range]')?.focus({ preventScroll: true });
 }
 
 // ---- Table: built once per deal, then updated in place so cards can animate -

@@ -1,6 +1,8 @@
 // The referee: one Room per game code. It runs unchanged in the host's browser
 // ('peer') or inside a Durable Object ('cloudflare').
 import { newGame, reveal, settle, viewFor, pickSwap, resume, shuffle, winsNow, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { SKILL, LEVELS, newMind, sawCard, turnPassed, handsSwapped, chooseMove, chooseSwap } from './bot.js';
+import { randomName } from './names.js';
 
 export const MISS_MS = 2400; // how long a mismatch stays visible
 export const HIT_MS = 1700;
@@ -12,6 +14,8 @@ export const NAME_MAX = 12;
 // English letters and digits only. Accents are dropped, so José becomes Jose.
 export const cleanName = s =>
   (typeof s === 'string' ? s.normalize('NFKD').replace(/[^A-Za-z0-9]/g, '').slice(0, NAME_MAX) : '');
+// A robot for bots, drawn on the same colored circle as everyone's first letter.
+const BOT_FACE = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="12" height="9" rx="2.5"/><path d="M12 9V6M9.700 13v.6M14.300 13v.6M4 12.500v2M20 12.500v2"/></svg>');
 const cleanAvatar = s =>
   typeof s === 'string' && s.length < 40000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : '';
 
@@ -30,15 +34,18 @@ export class Room {
     this.coop = data?.coop ?? false;
     this.teams = data?.teams ?? {}; // player id -> team number
     this.locked = data?.locked ?? false; // the host drew the teams at random, so they stay
+    this.level = data?.level ?? 3; // how well the bots play, 1 to 5
+    this.minds = data?.minds ?? {}; // what each bot remembers of this game; seen is what everyone was shown
     this.debug = data?.debug ?? false;
     this.lines = data?.lines ?? [];
     this.began = data?.began ?? Date.now();
     this.schedule(); // finish a reveal that was interrupted by a restart
+    this.wakeBots();
   }
 
   toJSON() {
-    const { players, owner, game, nextId, first, coop, teams, locked, debug, lines, began } = this;
-    return { players, owner, game, nextId, first, coop, teams, locked, debug, lines, began };
+    const { players, owner, game, nextId, first, coop, teams, locked, level, minds, debug, lines, began } = this;
+    return { players, owner, game, nextId, first, coop, teams, locked, level, minds, debug, lines, began };
   }
 
   // Debug mode only. Players appear as p1, p2... and never by name.
@@ -55,8 +62,8 @@ export class Room {
     if (!p) {
       if (msg.create ? this.players.length : !this.players.length) return msg.create ? 'taken' : 'missing';
       if (this.game) return 'playing';
-      if (this.players.length >= MAX_PLAYERS) { // whoever has been away longest makes room
-        const away = this.players.filter(x => !x.online).sort((a, b) => (a.leftAt ?? 0) - (b.leftAt ?? 0))[0];
+      if (this.players.length >= MAX_PLAYERS) { // a bot makes room, or else whoever has been away longest
+        const away = this.players.findLast(x => x.bot) ?? this.players.filter(x => !x.online).sort((a, b) => (a.leftAt ?? 0) - (b.leftAt ?? 0))[0];
         if (!away) return 'full';
         this.players = this.players.filter(x => x !== away);
         this.log(away.id + ' replaced');
@@ -91,10 +98,15 @@ export class Room {
     this.push();
   }
 
+  // Everyone here who isn't a bot.
+  get people() {
+    return this.players.filter(p => p.online && !p.bot);
+  }
+
   // The owner while they are here. Otherwise whoever has been in the room longest:
   // players are kept in the order they joined.
   get host() {
-    return this.players.find(p => p.online && p.key === this.owner) ?? this.players.find(p => p.online);
+    return this.people.find(p => p.key === this.owner) ?? this.people[0];
   }
 
   // Someone at the table has left, so nobody can move until they are back.
@@ -110,8 +122,15 @@ export class Room {
   members(team) {
     return this.players.filter(p => p.online && this.teams[p.id] === team);
   }
+  // Bots take whatever places are left when the game starts, so only people choose.
   get teamsReady() {
-    return this.teamCount > 0 && Array.from({ length: this.teamCount }, (_, i) => this.members(i).length).every(n => n === 2);
+    return this.teamCount > 0 && this.people.every(p => this.teams[p.id] < this.teamCount)
+      && Array.from({ length: this.teamCount }, (_, i) => this.members(i).length).every(n => n <= 2);
+  }
+  seatBots() {
+    for (const p of this.players) if (p.bot && !(this.teams[p.id] < this.teamCount)) {
+      this.teams[p.id] = Array.from({ length: this.teamCount }, (_, i) => i).find(i => this.members(i).length < 2);
+    }
   }
 
   // Someone who reloads or drops out keeps their team. Places are only cleared
@@ -121,9 +140,10 @@ export class Room {
     for (const id of Object.keys(this.teams)) if (!this.players.some(p => p.id === id)) delete this.teams[id];
     if (!this.teamCount) return;
     const away = this.players.some(p => !p.online && this.teams[p.id] !== undefined);
-    const newcomer = this.players.some(p => p.online && this.teams[p.id] === undefined);
+    const newcomer = this.people.some(p => this.teams[p.id] === undefined);
     if (this.locked && !this.teamsReady && (newcomer || !away)) this.locked = false; // the group has changed
     if (this.locked) return;
+    for (const p of this.players) if (p.bot) delete this.teams[p.id];
     for (const p of this.players) if (p.online && this.teams[p.id] >= this.teamCount) delete this.teams[p.id];
     for (let i = 0; i < this.teamCount; i++) for (const p of this.members(i).slice(2)) delete this.teams[p.id];
   }
@@ -136,10 +156,7 @@ export class Room {
     switch (msg.t) {
       case 'flip':
       case 'ask':
-        if (!g || this.paused || !reveal(g, p.id, msg)) return;
-        this.log(`${p.id} ${msg.t === 'flip' ? 'mid' + (msg.i + 1) : msg.id + '.' + msg.end}=${g.shown.at(-1)}${g.phase === 'turn' ? '' : ' ' + g.phase}`);
-        if (winsNow(g)) this.finish(); // a win needs no countdown
-        else this.schedule();
+        if (!this.turnOver(p, msg)) return;
         break;
       case 'profile':
         this.setProfile(p, msg);
@@ -156,6 +173,7 @@ export class Room {
           break;
         }
         this.players = here;
+        if (coop) this.seatBots();
         // Partners sit across from each other: A B A B, or A B C A B C.
         const pairs = coop && Array.from({ length: this.teamCount }, (_, i) => this.members(i));
         const seated = coop ? [...pairs.map(p => p[0]), ...pairs.map(p => p[1])] : here;
@@ -164,6 +182,8 @@ export class Room {
         const start = last < 0 ? crypto.getRandomValues(new Uint8Array(1))[0] % here.length : (last + 1) % here.length;
         this.first = seated[start].id;
         this.game = newGame(seated.map(x => x.id), start, coop ? seated.map(x => this.teams[x.id]) : null);
+        this.minds = { seen: { facts: [] } };
+        for (const x of here) if (x.bot) this.minds[x.id] = newMind();
         this.log(`deal ${coop ? 'co-op ' : ''}${seated.map(x => x.id).join(' ')} first=${this.first}`);
         break;
       }
@@ -194,23 +214,29 @@ export class Room {
         shuffle(this.players.filter(x => x.online)).forEach((x, i) => { this.teams[x.id] = Math.floor(i / 2); });
         break;
       case 'swap':
-        if (!g || this.paused || !pickSwap(g, p.id, msg.i)) return;
-        this.schedule();
-        this.log(`${p.id} ${msg.i < 0 ? 'keeps cards' : 'offers a card'}`);
+        if (!this.swapCard(p, msg.i)) return;
+        break;
+      case 'bot': // add one
+        if (!isHost || g || this.players.length >= MAX_PLAYERS) return;
+        this.addBot();
+        break;
+      case 'level':
+        if (!isHost || g || !Number.isInteger(msg.level) || msg.level < 1 || msg.level > LEVELS) return;
+        this.level = msg.level;
         break;
       case 'lobby':
         if (!isHost || !g) return;
         this.log(g.phase === 'over' ? 'back to room' : 'game ended by host');
         this.game = null;
         this.schedule(); // drops any countdown still running
-        for (const x of this.players) if (x !== p && x.online) this.send(x.key, { t: 'notice', code: g.phase === 'over' ? 'back' : 'ended', name: p.name });
+        for (const x of this.people) if (x !== p) this.send(x.key, { t: 'notice', code: g.phase === 'over' ? 'back' : 'ended', name: p.name });
         break;
       case 'kick': {
         const who = this.players.find(x => x.id === msg.id);
         if (!isHost || g || !who || who === p) return;
         this.players = this.players.filter(x => x !== who);
         if (who.key === this.owner) this.owner = p.key; // removed for good, so the room changes hands
-        this.send(who.key, { t: 'error', code: 'removed' });
+        if (!who.bot) this.send(who.key, { t: 'error', code: 'removed' });
         this.log('removed ' + who.id);
         break;
       }
@@ -226,8 +252,83 @@ export class Room {
     this.push();
   }
 
+  addBot() {
+    const taken = this.players.map(p => p.name), id = 'p' + this.nextId++;
+    let name = randomName();
+    while (taken.includes(name)) name = randomName();
+    this.players.push({ key: 'bot-' + id, id, name, avatar: BOT_FACE, online: true, bot: true }); // too short to join with
+    this.log(id + ' bot added');
+    this.sendAvatars();
+  }
+
+  // ---- Moves: the same steps for people and bots ----
+  turnOver(p, msg) {
+    const g = this.game;
+    if (!g || this.paused) return false;
+    const s = g.seats.find(x => x.id === msg.id);
+    const place = msg.t === 'flip' ? { m: msg.i } : { id: msg.id, p: msg.end === 'low' ? s?.lo : s?.hand.length - 1 - s?.hi };
+    if (!reveal(g, p.id, msg)) return false;
+    const n = g.shown.at(-1);
+    this.log(`${p.id} ${msg.t === 'flip' ? 'mid' + (msg.i + 1) : msg.id + '.' + msg.end}=${n}${g.phase === 'turn' ? '' : ' ' + g.phase}`);
+    // Every bot saw that card, except in its own hand, which it can always see.
+    this.eachMind((mind, skill, id) => { if (id !== place.id) sawCard(mind, skill, place, n, id === p.id); });
+    if (winsNow(g)) this.finish(); // a win needs no countdown
+    else this.schedule();
+    return true;
+  }
+  swapCard(p, i) {
+    const g = this.game;
+    if (!g || this.paused) return false;
+    const picks = g.swap, before = Object.fromEntries(g.seats.map(s => [s.id, s.hand.slice()]));
+    if (!pickSwap(g, p.id, i)) return false;
+    this.log(`${p.id} ${i < 0 ? 'keeps cards' : 'offers a card'}`);
+    if (g.phase === 'results') { // each bot learns that hands changed, and its own two cards
+      const moved = g.seats.filter(s => g.swapped.includes(s.team)).map(s => s.id);
+      this.eachMind((mind, skill, id) => {
+        const s = g.seats.find(x => x.id === id);
+        handsSwapped(mind, moved, moved.includes(id) && { partner: g.seats.find(x => x !== s && x.team === s.team).id, gave: before[id][picks[id]], got: s.got });
+      });
+    }
+    this.schedule();
+    return true;
+  }
+  eachMind(fn) {
+    for (const [id, mind] of Object.entries(this.minds)) fn(mind, SKILL[id === 'seen' ? LEVELS : this.level], id);
+  }
+
+  // Sets a timer for the next move a bot has to make. A bot is given only its own
+  // view of the table and its memory.
+  wakeBots() {
+    const g = this.game, bot = id => this.players.find(p => p.id === id && p.bot);
+    const next = !g || this.paused ? null
+      : g.phase === 'turn' ? bot(g.seats[g.turn].id)
+      : g.phase === 'swap' ? Object.keys(g.swap).filter(id => g.swap[id] === 'wait').map(bot).find(Boolean) : null;
+    const step = next && [next.id, g.phase, g.swapNo, g.turn, g.shown.length].join();
+    if (step === this.step) return; // already thinking about it
+    this.stopBot?.();
+    this.step = step;
+    if (!next) return;
+    const view = viewFor(g, next.id), mind = this.minds[next.id] ??= newMind(), skill = SKILL[this.level];
+    let act, wait;
+    if (g.phase === 'swap') {
+      const i = chooseSwap(view, next.id, mind, skill);
+      act = () => this.swapCard(next, i);
+      wait = 1800 + Math.random() * 1800;
+    } else {
+      const { move, sure } = chooseMove(view, next.id, mind, skill, this.minds.seen?.facts ?? []);
+      act = () => this.turnOver(next, move);
+      wait = (g.shown.length ? 900 : 1300) + (1 - Math.min(1, sure)) * (500 + Math.random() * 900); // quick when sure
+    }
+    this.stopBot = this.later(() => {
+      this.step = null;
+      if (act()) this.push();
+    }, wait);
+  }
+
   finish() {
-    settle(this.game);
+    const g = this.game, taken = g.phase === 'hit' && { v: g.shown[0], low: Object.fromEntries(g.seats.map(s => [s.id, s.lo])) };
+    settle(g);
+    this.eachMind((mind, skill) => turnPassed(mind, skill, g, taken));
     if (this.game.phase === 'over') this.log(`win ${this.game.winner} ${this.game.winSets.join('+')}`);
   }
 
@@ -250,12 +351,12 @@ export class Room {
 
   push() {
     this.tidyTeams();
+    this.wakeBots();
     this.save(this.toJSON());
-    for (const p of this.players) {
-      if (!p.online) continue;
+    for (const p of this.people) {
       this.send(p.key, {
-        t: 'state', you: p.id, debug: this.debug, coop: this.coop, teams: this.teams, locked: this.locked, host: this.host?.id,
-        players: this.players.map(({ id, name, online }) => ({ id, name, online })),
+        t: 'state', you: p.id, debug: this.debug, coop: this.coop, level: this.level, teams: this.teams, locked: this.locked, host: this.host?.id,
+        players: this.players.map(({ id, name, online, bot }) => ({ id, name, online, bot })),
         game: this.game && viewFor(this.game, p.id),
       });
     }
@@ -264,6 +365,6 @@ export class Room {
   // Pictures are bulky, so they travel only when someone joins or changes one.
   sendAvatars() {
     const avatars = Object.fromEntries(this.players.map(p => [p.id, p.avatar]));
-    for (const p of this.players) if (p.online) this.send(p.key, { t: 'avatars', avatars });
+    for (const p of this.people) this.send(p.key, { t: 'avatars', avatars });
   }
 }

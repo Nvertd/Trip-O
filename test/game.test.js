@@ -5,6 +5,7 @@ import { stamped } from '../stamp.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, reveal, settle, winsNow, pickSwap, resume, viewFor, links, winningSets, DEAL } from '../docs/game.js';
+import { SKILL, newMind, sawCard, chooseMove, chooseSwap } from '../docs/bot.js';
 import { Room, cleanName } from '../docs/room.js';
 
 const rnd = n => Math.floor(Math.random() * n);
@@ -417,6 +418,102 @@ test('the game pauses while anyone is away and carries on when they are back', (
   room.offline(other);
   room.message(key(0), { t: 'lobby' });
   assert.equal(room.game, null, 'the host can stop waiting');
+});
+
+// Runs a room by hand: timers fire one at a time, in order of when they are due.
+function clockwork() {
+  let now = 0, timers = [];
+  const box = [];
+  const room = new Room({ send: (key, m) => box.push([key, m]), save: d => JSON.stringify(d), later: (fn, ms) => { const t = { fn, at: now + ms }; timers.push(t); return () => { timers = timers.filter(x => x !== t); }; } });
+  const tick = () => { const t = timers.sort((a, b) => a.at - b.at).shift(); if (!t) return false; now = t.at; t.fn(); return true; };
+  return { room, tick, box };
+}
+const human = 'secret-key-number-1';
+
+test('bots: the host adds and removes them, sets the level, and people come first', () => {
+  const { room, box } = clockwork(), say = (m, k = human) => room.message(k, m);
+  room.join(human, { name: 'A', create: true });
+  room.join('secret-key-number-2', { name: 'B' });
+  say({ t: 'bot' }, 'secret-key-number-2');
+  assert.equal(room.players.length, 2, 'host only');
+  for (let i = 0; i < 6; i++) say({ t: 'bot' });
+  assert.equal(room.players.length, 6);
+  assert.equal(new Set(room.players.map(p => p.name)).size, 6);
+  assert.equal(room.join('secret-key-number-3', { name: 'C' }), null, 'a bot makes room');
+  assert.equal(room.players.filter(p => p.bot).length, 3);
+  say({ t: 'kick', id: room.players.find(p => p.bot).id });
+  assert.equal(room.players.length, 5);
+  for (const level of [0, 6, 2.5, '4']) say({ t: 'level', level });
+  assert.equal(room.level, 3);
+  say({ t: 'level', level: 5 });
+  assert.equal(room.level, 5);
+  assert.ok(!box.some(([key]) => key.startsWith('bot-')), 'nothing is sent to a bot');
+  assert.equal(room.join('bot-p3', {}), 'bad', 'nobody can sit down as a bot');
+  for (const k of [human, 'secret-key-number-2', 'secret-key-number-3']) room.offline(k);
+  assert.equal(room.host, undefined, 'a bot is never the host');
+});
+
+test('bots: play whole games in a room, alone and in teams, at every level', () => {
+  for (const [bots, coop] of [[2, false], [5, false], [3, true], [5, true]]) for (let level = 1; level <= 5; level++) {
+    const { room, tick, box } = clockwork(), say = m => room.message(human, m);
+    room.join(human, { name: 'A', create: true });
+    for (let i = 0; i < bots; i++) say({ t: 'bot' });
+    say({ t: 'level', level });
+    if (coop) { say({ t: 'mode', coop: true }); say({ t: 'team', team: 1 }); }
+    say({ t: 'start' });
+    const g = room.game, me = room.players[0].id, mind = newMind();
+    assert.equal(g.coop, coop);
+    if (coop) assert.ok([0, 1].every(t => g.seats.filter(s => s.team === t).length === 2));
+    let guard = 0;
+    while (g.phase !== 'over') {
+      assert.ok(++guard < 20000, 'finishes');
+      if (g.phase === 'swap' && g.swap[me] === 'wait') say({ t: 'swap', i: guard % 3 ? 0 : -1 });
+      else if (g.phase === 'turn' && g.seats[g.turn].id === me) say(chooseMove(viewFor(g, me), me, mind, SKILL[3], []).move);
+      else assert.ok(tick(), 'someone always moves');
+    }
+    assert.ok(!box.some(([, m]) => m.minds || m.game?.minds), 'what bots remember stays on the server');
+    if (coop) { say({ t: 'lobby' }); assert.ok(room.players.every(p => !p.bot || room.teams[p.id] === undefined), 'bots free their places for people'); }
+  }
+});
+
+test('bots: stop while someone is away, and carry on after a server restart', () => {
+  const { room, tick } = clockwork(), say = m => room.message(human, m);
+  room.join(human, { name: 'A', create: true });
+  say({ t: 'bot' }); say({ t: 'bot' });
+  say({ t: 'start' });
+  room.game.turn = room.game.seats.findIndex(s => s.id !== room.players[0].id);
+  room.push();
+  room.offline(human);
+  assert.equal(tick(), false);
+  const next = [], again = new Room({ send() {}, save() {}, later: fn => { next.push(fn); return () => {}; } }, JSON.parse(JSON.stringify(room)));
+  assert.equal(next.length, 0);
+  again.join(human, { name: 'A' });
+  assert.equal(next.length, 1);
+  next[0]();
+  assert.equal(again.game.shown.length, 1);
+});
+
+test('bots: never use a hidden card, take a sure win, and forget only below level 5', () => {
+  const dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let r = 0; r < 60; r++) {
+    const teams = r % 2 ? [0, 1, 0, 1] : null, a = newGame(['a', 'b', 'c', 'd'], 0, teams), b = structuredClone(a);
+    // The same table to player a, but with every hidden card dealt again.
+    const pool = [...b.middle, ...b.seats.slice(1).flatMap(s => s.hand)].sort(() => Math.random() - .5);
+    b.middle = b.middle.map(() => pool.pop());
+    for (const s of b.seats.slice(1)) s.hand = s.hand.map(() => pool.pop()).sort((x, y) => x - y);
+    const go = g => (teams ? chooseSwap(viewFor(g, 'a'), 'a', newMind(dice(5)), SKILL[1 + r % 5], dice(r + 1)) : chooseMove(viewFor(g, 'a'), 'a', newMind(dice(5)), SKILL[1 + r % 5], [], dice(r + 1)));
+    assert.deepEqual(go(a), go(b));
+  }
+  const g = newGame(['a', 'b', 'c'], 0);
+  Object.assign(g, { middle: [7, 2, 7, 4, 5, 6, 8, 9, 10] });
+  g.seats[0].hand = [1, 1, 2, 3, 5, 6, 9, 10, 11];
+  g.seats[1].hand = [1, 3, 4, 5, 6, 8, 11, 12, 12];
+  g.seats[2].hand = [2, 3, 4, 7, 8, 9, 10, 11, 12];
+  g.middle[1] = 7; g.seats[2].hand[3] = 2; g.seats[2].hand.sort((x, y) => x - y);
+  const mind = newMind();
+  for (const i of [0, 1, 2]) sawCard(mind, SKILL[5], { m: i }, 7, false);
+  while (g.phase === 'turn') assert.ok(reveal(g, 'a', chooseMove(viewFor(g, 'a'), 'a', mind, SKILL[5], mind.facts).move));
+  assert.deepEqual(g.shown, [7, 7, 7]);
 });
 
 test('every language has every text, with the same blanks to fill in', () => {

@@ -300,6 +300,15 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 [data-theme="light"] .leaveteam { color: #c0232f; }
 .mine .hand .card.chosen { transform: translateY(-14px); }
 .mine .hand .card.chosen .face { box-shadow: inset 0 0 0 3px var(--c); }
+.addbot { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.bots { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; }
+.bots.full { grid-template-columns: 1fr; }
+.level { display: grid; gap: 4px; }
+.levelname { display: flex; justify-content: space-between; font-size: .9375rem; font-weight: 600; }
+.level input { width: 100%; height: 24px; margin: 0; accent-color: var(--solid); cursor: pointer; }
+.level input:disabled { cursor: default; }
+.notches { display: flex; justify-content: space-between; padding: 0 7px; margin-top: -4px; }
+.notches i { width: 2px; height: 6px; border-radius: 1px; background: var(--muted); }
 .tip { color: var(--muted); border: 1.5px dashed var(--line); border-radius: 10px; padding: 10px 14px; font-size: .9375rem; }
 .modes { display: grid; gap: 14px; }
 .segment { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface); border-radius: 10px; padding: 4px; }

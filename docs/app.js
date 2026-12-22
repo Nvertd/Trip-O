@@ -1,6 +1,7 @@
 import { links, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { connect, playersHere, trace, VERSION } from './net.js';
 import { t, LANGUAGES, language, setLanguage } from './strings.js';
+import { randomName } from './names.js';
 import { BACKEND, LOG_REPO, LOG_BRANCH } from './config.js';
 import { cleanName, NAME_MAX, MISS_MS, HIT_MS, MESSAGE_MS, BETWEEN_MS } from './room.js';
 import qrcode from './vendor/qrcode.js';
@@ -70,6 +71,7 @@ const COPY = '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H
 const SIGNAL = '<path d="M2.5 9a14 14 0 0 1 19 0M6 12.8a9 9 0 0 1 12 0M9.3 16.4a4.2 4.2 0 0 1 5.4 0M12 20v.01"/>';
 const CROSS = '<path d="M6 6l12 12M18 6L6 18"/>';
 const STOP = '<circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx=".5"/>';
+const DICE = '<rect x="4" y="4" width="16" height="16" rx="3.500"/><path d="M9 9v.01M15 9v.01M12 12v.01M9 15v.01M15 15v.01"/>';
 const PEN = '<path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/>', CROWN = '<path d="M4 18h16M4.5 14.5 3 6.5l5 3.5 4-6 4 6 5-3.5-1.5 8z"/>';
 const SLIDERS = '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>';
 const EXIT = '<path d="M14 4H6v16h8M11 12h10M17.5 8.5 21 12l-3.5 3.5"/>', BUG = '<path d="M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM4 8l4 2M20 8l-4 2M3.5 13H8M16 13h4.5M4 19l4-2M20 19l-4-2"/>';
@@ -203,7 +205,7 @@ function profileFields(draft) {
     try { draft.avatar = await shrinkPicture(file.files[0]); paint(); draft.changed?.(); } catch { toast(t('err_picture')); }
     file.value = '';
   } });
-  const name = el('input.field', { value: draft.name, placeholder: t('namePlaceholder'), autocomplete: 'nickname', oninput: e => !e.isComposing && tidy(), oncompositionend: () => tidy() });
+  const name = el('input.field', { id: 'name', value: draft.name, placeholder: t('namePlaceholder'), autocomplete: 'nickname', oninput: e => !e.isComposing && tidy(), oncompositionend: () => tidy() });
   name.setAttribute('aria-describedby', 'name-rule');
   const tidy = () => { // wait for Chinese and Japanese input to finish composing
     const ok = cleanName(name.value);
@@ -213,14 +215,16 @@ function profileFields(draft) {
     paint();
     draft.changed?.();
   };
+  const dice = el('button.iconbtn', { type: 'button', title: t('randomName'), ariaLabel: t('randomName'), onclick: () => { name.value = randomName(name.value); tidy(); } }, icon(DICE));
   const rule = el('small', { id: 'name-rule' }, t('nameRule', { n: NAME_MAX }));
   paint();
   return el('div', {}, el('.me', {},
     el('button.pic', { type: 'button', ariaLabel: t('changePicture'), title: t('changePicture'), onclick: () => file.click() }, av),
-    el('label', {}, t('yourName'), name, rule), file), clear);
+    el('.namebox', {}, el('label', { htmlFor: 'name' }, t('yourName')), el('.reroll', {}, name, dice), rule), file), clear);
 }
 const saveMe = d => { me.name = d.name.trim(); me.avatar = d.avatar; for (const s of ['', mySlot]) { store.set('name' + s, me.name); store.set('avatar' + s, me.avatar); } };
-const profile = () => ({ name: me.name, avatar: me.avatar });
+const needName = () => { if (!me.name) saveMe({ ...me, name: randomName() }); };
+const profile = () => { needName(); return { name: me.name, avatar: me.avatar }; };
 
 function dialog(...kids) {
   const d = el('dialog', { onclose: () => d.remove(), onclick: e => { if (e.target === d) d.close(); } }, el('div', {}, kids.map(k => typeof k === 'function' ? k(() => d.close()) : k)));
@@ -880,6 +884,7 @@ function render() {
 // Reloading mid-game drops you straight back into your seat.
 keyReady.then(() => {
   if (store.get('name' + mySlot)) Object.assign(me, { name: cleanName(store.get('name' + mySlot)), avatar: store.get('avatar' + mySlot) });
+  needName();
   const link = codeFromLink();
   if (link && store.get('room' + mySlot) === link) enter(link, false);
   else home();

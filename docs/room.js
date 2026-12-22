@@ -9,9 +9,9 @@ export const BETWEEN_MS = 200; // and the pause before the next
 const resultsMs = n => n * MESSAGE_MS + (n - 1) * BETWEEN_MS + 400;
 
 export const NAME_MAX = 12;
-// Letters and digits of any language, so 小明 and ゆき work too.
+// English letters and digits only. Accents are dropped, so José becomes Jose.
 export const cleanName = s =>
-  (typeof s === 'string' ? [...s.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]/gu, '')].slice(0, NAME_MAX).join('') : '');
+  (typeof s === 'string' ? s.normalize('NFKD').replace(/[^A-Za-z0-9]/g, '').slice(0, NAME_MAX) : '');
 const cleanAvatar = s =>
   typeof s === 'string' && s.length < 40000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : '';
 

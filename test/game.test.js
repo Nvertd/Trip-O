@@ -1,5 +1,6 @@
 import { STRINGS, matchLanguage } from '../docs/strings.js';
 import { readFileSync } from 'node:fs';
+import { FIRST, SECOND, randomName } from '../docs/names.js';
 import { stamped } from '../stamp.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -100,11 +101,17 @@ test('debug log: off by default, host only, no names or keys', () => {
   }
 });
 
-test('names: letters and digits of any language, 12 at most', () => {
+test('names: English letters and digits only, 12 at most', () => {
   assert.equal(cleanName('  Ro<b>s_a 1! '), 'Robsa1');
-  assert.equal(cleanName('小明 ゆき🎲'), '小明ゆき');
+  assert.equal(cleanName('小明 Joséゆき🎲２'), 'Jose2');
   assert.equal(cleanName('abcdefghijklmnop'), 'abcdefghijkl');
   assert.equal(cleanName('!!!'), '');
+});
+
+test('random names: every pair is a valid name', () => {
+  for (const list of [FIRST, SECOND]) assert.equal(new Set(list).size, list.length, 'no repeats');
+  for (const a of FIRST) for (const b of SECOND) assert.equal(cleanName(a + b), a + b);
+  assert.notEqual(randomName('x'), 'x');
 });
 
 test('co-op: every card dealt, secret swaps, shared sets, always finishes', () => {

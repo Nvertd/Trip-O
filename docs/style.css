@@ -65,10 +65,13 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .brand .fan { display: flex; height: 112px; margin-bottom: 14px; --w: 72px; }
 .brand .fan .card { margin-right: 8px; }
 .me { display: flex; gap: 14px; align-items: center; }
-.me label { flex: 1; font-size: .875rem; font-weight: 600; color: var(--muted); display: grid; gap: 4px; }
+.namebox { flex: 1; min-width: 0; font-size: .875rem; font-weight: 600; color: var(--muted); display: grid; gap: 4px; }
 .me small { font-weight: 500; }
 .me small.hit { color: var(--error); font-weight: 700; }
-.me .field { color: var(--ink); font-size: 1rem; }
+.me .field { color: var(--ink); font-size: 1rem; padding-right: 46px; }
+.reroll { position: relative; }
+.reroll .iconbtn { position: absolute; right: 0; top: 0; width: 44px; height: 44px; border-radius: 10px; color: var(--muted); }
+.reroll .iconbtn:hover { color: var(--ink); }
 .pic { position: relative; border-radius: 50%; }
 .pic .avatar { --s: 68px; }
 .pic::after { content: "+"; position: absolute; right: -2px; bottom: -2px; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-weight: 700; line-height: 23px; text-align: center; }

@@ -16,3 +16,6 @@ export const WORKER_URL = 'https://trip-o.nvertd.workers.dev';
 // Only for 'peer'. Options passed to PeerJS. Add your own TURN server under
 // config.iceServers if friends on strict networks cannot connect.
 export const PEER_OPTIONS = {};
+
+// The page that lists all the games. The house on the home page goes there.
+export const GAMES_URL = 'https://nvertd.github.io/Nvertd-Games/';

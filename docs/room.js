@@ -1,7 +1,7 @@
 // The referee: one Room per game code. It runs unchanged in the host's browser
 // ('peer') or inside a Durable Object ('cloudflare').
 import { newGame, reveal, settle, viewFor, pickSwap, resume, shuffle, winsNow, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { SKILL, LEVELS, newMind, sawCard, turnPassed, handsSwapped, chooseMove, chooseSwap } from './bot.js';
+import { SKILL, LEVELS, PRESETS, TRAITS, TRAIT_MAX, skillOf, levelOf, newMind, sawCard, turnPassed, handsSwapped, chooseMove, chooseSwap } from './bot.js';
 import { randomName } from './names.js';
 
 export const MISS_MS = 2400; // how long a mismatch stays visible
@@ -34,7 +34,8 @@ export class Room {
     this.coop = data?.coop ?? false;
     this.teams = data?.teams ?? {}; // player id -> team number
     this.locked = data?.locked ?? false; // the host drew the teams at random, so they stay
-    this.level = data?.level ?? 3; // how well the bots play, 1 to 5
+    this.traits = data?.traits ?? { ...PRESETS[data?.level ?? 3] }; // how the bots play
+    this.level = data?.level ?? 3; // the preset last chosen, 1 to 5
     this.minds = data?.minds ?? {}; // what each bot remembers of this game; seen is what everyone was shown
     this.debug = data?.debug ?? false;
     this.lines = data?.lines ?? [];
@@ -44,8 +45,8 @@ export class Room {
   }
 
   toJSON() {
-    const { players, owner, game, nextId, first, coop, teams, locked, level, minds, debug, lines, began } = this;
-    return { players, owner, game, nextId, first, coop, teams, locked, level, minds, debug, lines, began };
+    const { players, owner, game, nextId, first, coop, teams, locked, level, traits, minds, debug, lines, began } = this;
+    return { players, owner, game, nextId, first, coop, teams, locked, level, traits, minds, debug, lines, began };
   }
 
   // Debug mode only. Players appear as p1, p2... and never by name.
@@ -223,6 +224,12 @@ export class Room {
       case 'level':
         if (!isHost || g || !Number.isInteger(msg.level) || msg.level < 1 || msg.level > LEVELS) return;
         this.level = msg.level;
+        this.traits = { ...PRESETS[msg.level] };
+        break;
+      case 'trait':
+        if (!isHost || g || !TRAITS.includes(msg.name) || !Number.isInteger(msg.value) || msg.value < 0 || msg.value > TRAIT_MAX) return;
+        this.traits[msg.name] = msg.value;
+        this.level = levelOf(this.traits) ?? this.level;
         break;
       case 'lobby':
         if (!isHost || !g) return;
@@ -293,7 +300,7 @@ export class Room {
     return true;
   }
   eachMind(fn) {
-    for (const [id, mind] of Object.entries(this.minds)) fn(mind, SKILL[id === 'seen' ? LEVELS : this.level], id);
+    for (const [id, mind] of Object.entries(this.minds)) fn(mind, id === 'seen' ? SKILL[LEVELS] : skillOf(this.traits), id);
   }
 
   // Sets a timer for the next move a bot has to make. A bot is given only its own
@@ -308,7 +315,7 @@ export class Room {
     this.stopBot?.();
     this.step = step;
     if (!next) return;
-    const view = viewFor(g, next.id), mind = this.minds[next.id] ??= newMind(), skill = SKILL[this.level];
+    const view = viewFor(g, next.id), mind = this.minds[next.id] ??= newMind(), skill = skillOf(this.traits);
     let act, wait;
     if (g.phase === 'swap') {
       const i = chooseSwap(view, next.id, mind, skill);
@@ -319,6 +326,7 @@ export class Room {
       act = () => this.turnOver(next, move);
       wait = (g.shown.length ? 900 : 1300) + (1 - Math.min(1, sure)) * (500 + Math.random() * 900); // quick when sure
     }
+    wait *= skill.pace;
     this.stopBot = this.later(() => {
       this.step = null;
       if (act()) this.push();
@@ -355,7 +363,7 @@ export class Room {
     this.save(this.toJSON());
     for (const p of this.people) {
       this.send(p.key, {
-        t: 'state', you: p.id, debug: this.debug, coop: this.coop, level: this.level, teams: this.teams, locked: this.locked, host: this.host?.id,
+        t: 'state', you: p.id, debug: this.debug, coop: this.coop, level: this.level, traits: this.traits, teams: this.teams, locked: this.locked, host: this.host?.id,
         players: this.players.map(({ id, name, online, bot }) => ({ id, name, online, bot })),
         game: this.game && viewFor(this.game, p.id),
       });

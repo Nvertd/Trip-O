@@ -4,7 +4,7 @@ import { t, LANGUAGES, language, setLanguage } from './strings.js';
 import { randomName } from './names.js';
 import { BACKEND, LOG_REPO, LOG_BRANCH, GAMES_URL } from './config.js';
 import { cleanName, NAME_MAX, MISS_MS, HIT_MS, MESSAGE_MS, BETWEEN_MS } from './room.js';
-import { LEVELS } from './bot.js';
+import { LEVELS, TRAITS, TRAIT_MAX, levelOf } from './bot.js';
 import qrcode from './vendor/qrcode.js';
 
 const BUILD = document.querySelector('meta[name=build]')?.content || 'unknown'; // changes with every update
@@ -522,17 +522,40 @@ const TEAMS = 'ABC';
 const badge = team => el('span.badge.team' + team, { title: t('team', { a: TEAMS[team] }) }, TEAMS[team]);
 
 // Bots are added by the host, and share one level from 1 to 5.
+let advanced = false; // whether the traits are showing
+let dragging = false; // the page is not rebuilt under a slider that is being moved
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => {
+  if (dragging) setTimeout(() => { dragging = false; if (state) render(); });
+});
+function slide(name, props, show, send) {
+  const label = el('output', {}, show(props.value));
+  const input = el('input', { type: 'range', step: 1, ...props, onpointerdown: () => { dragging = !props.disabled; },
+    oninput: () => { label.textContent = show(input.value); }, onchange: () => send(Number(input.value)) });
+  input.dataset.name = name;
+  return [input, label];
+}
+function traitSliders(host) {
+  const rows = TRAITS.map(name => {
+    const [input, label] = slide(name, { min: 0, max: TRAIT_MAX, value: state.traits[name], disabled: !host, ariaLabel: t('trait_' + name) }, String, value => net.send({ t: 'trait', name, value }));
+    return el('.level', {}, el('.levelname', {}, el('span', {}, t('trait_' + name)), label), input, el('small.muted', {}, t('hint_' + name)));
+  });
+  const box = el('details.advanced', { open: advanced, ontoggle: () => { advanced = box.open; } }, el('summary', {}, t('advanced')), el('.traits', {}, rows));
+  return box;
+}
 function botPicker(host) {
   const bots = state.players.some(p => p.bot);
   if (!host && !bots) return null;
   const add = host && state.players.length < MAX_PLAYERS && el('button.btn.addbot', { type: 'button', onclick: () => net.send({ t: 'bot' }) }, icon(ROBOT), t('addBot'));
   if (!bots) return add || null;
-  const slider = el('input', { type: 'range', min: 1, max: LEVELS, step: 1, value: state.level, disabled: !host, ariaLabel: t('botLevel') });
-  const label = el('output', {}, `${state.level} / ${LEVELS}`);
-  slider.oninput = () => { label.textContent = `${slider.value} / ${LEVELS}`; };
-  slider.onchange = () => net.send({ t: 'level', level: Number(slider.value) });
+  const custom = !levelOf(state.traits), choose = level => net.send({ t: 'level', level });
+  const [slider, label] = slide('level', { min: 1, max: LEVELS, value: state.level, disabled: !host, ariaLabel: t('botLevel') }, n => `${n} / ${LEVELS}`, choose);
+  if (custom) {
+    label.textContent = t('custom');
+    slider.classList.add('custom');
+    slider.onclick = () => choose(Number(slider.value)); // the same level again brings its preset back
+  }
   return el('.bots' + (add ? '' : '.full'), {}, el('.level', {}, el('.levelname', {}, el('span', {}, t('botLevel')), label), slider,
-    el('.notches', { ariaHidden: 'true' }, Array.from({ length: LEVELS }, () => el('i')))), add);
+    el('.notches', { ariaHidden: 'true' }, Array.from({ length: LEVELS }, () => el('i')))), add, traitSliders(host));
 }
 
 function modePicker(host, online) {
@@ -570,7 +593,7 @@ function lobby() {
   const coop = state.coop && (online === 4 || online === 6);
   const ready = !coop || state.players.every(p => !p.online || p.bot || state.teams[p.id] !== undefined);
   const exit = el('button.link.iconbtn', { type: 'button', title: t('leave'), ariaLabel: t('leave'), onclick: leave }, icon(EXIT));
-  const sliding = document.activeElement?.type === 'range'; // so the arrow keys keep working
+  const sliding = document.activeElement?.dataset?.name; // so the arrow keys keep working
   screen(el('.home.lobby', {}, el('.corner.left', {}, exit), el('.corner', {}, debugTools(),
     el('button.btn.howto', { type: 'button', onclick: howTo }, t('howTo')),
     el('button.link.iconbtn', { type: 'button', title: t('connInfo'), ariaLabel: t('connInfo'), onclick: connInfo }, icon(SIGNAL)), languageButton(), themeButton()), el('div.homebox', {},
@@ -582,7 +605,7 @@ function lobby() {
     modePicker(host, online),
     host && el('button.btn.primary', { disabled: online < MIN_PLAYERS || !ready, onclick: () => net.send({ t: 'start' }) }, t('start')),
     el('p.muted', {}, online < MIN_PLAYERS ? t('needPlayers') : host && !ready ? t('needTeams') : host ? `${online} / ${MAX_PLAYERS}` : t('waitHost', { name: nameOf(state.host) })))));
-  if (sliding) $app.querySelector('input[type=range]')?.focus({ preventScroll: true });
+  if (sliding) $app.querySelector(`input[data-name=${sliding}]`)?.focus({ preventScroll: true });
 }
 
 // ---- Table: built once per deal, then updated in place so cards can animate -
@@ -898,7 +921,7 @@ function drawTable() {
 
 function render() {
   if (state.game?.seats.some(s => s.id === state.you)) drawTable();
-  else lobby();
+  else if (!dragging) lobby();
 }
 
 // Reloading mid-game drops you straight back into your seat.

@@ -30,7 +30,8 @@ and leaving. It closes by itself after 2.5 seconds.
 
 The host can fill seats with bots at five levels. A bot sees only what a person in its
 seat would see. Lower levels forget, mix up cards and misjudge odds, as people do; the
-numbers are in `SKILL` in `docs/bot.js`.
+host can also set each trait under **Advanced**. A level is a preset of those traits; see
+`PRESETS` in `docs/bot.js`.
 
 There is no build step. The page in `docs/` is served as it is.
 

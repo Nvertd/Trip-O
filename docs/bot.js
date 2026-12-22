@@ -9,22 +9,40 @@
 import { links, winningSets } from './game.js';
 
 export const LEVELS = 5;
-// see      how firmly a card sticks when someone else turns it over (own moves stick better)
-// keep     how much of a memory is left after each turn
-// room     how many cards fit in memory before the faintest start to go
-// slip     how easily a fading memory drifts to the card or number next to it
-// deals    imagined deals: fewer means rougher odds
-// sloppy   how far from the best move a choice may stray
-// plan     how much the value of a set counts, beyond simply getting one
-// guard    how much it avoids showing cards that help the next players
-// curious  how much it likes turning over cards it does not know
-export const SKILL = {
-  1: { see: .6, keep: .8, room: 5, slip: .08, deals: 16, sloppy: .08, plan: 0, guard: 0, curious: .05, mood: .06 },
-  2: { see: .7, keep: .86, room: 7, slip: .05, deals: 30, sloppy: .055, plan: .3, guard: 0, curious: .05, mood: .05 },
-  3: { see: .8, keep: .91, room: 9, slip: .035, deals: 70, sloppy: .035, plan: .7, guard: 0, curious: .04, mood: .035 },
-  4: { see: .9, keep: .95, room: 12, slip: .015, deals: 150, sloppy: .02, plan: 1, guard: .05, curious: .02, mood: .015 },
-  5: { see: 1, keep: 1, room: 99, slip: 0, deals: 400, sloppy: 0, plan: 1, guard: .05, curious: 0, mood: 0 },
+// Every trait goes from 0 to 10, and a level is just a preset of them.
+//   memory   how long it remembers a card
+//   room     how many cards it can hold in mind
+//   mixups   how often a fading card drifts to the card or number next to it
+//   odds     how well it judges its chances
+//   focus    how often it picks its best move
+//   plan     how much it goes for the sets that win, beyond simply getting one
+//   mood     how much it sticks to its favorite place to look, and to unknown cards
+//   speed    how fast it plays
+export const TRAITS = ['memory', 'room', 'mixups', 'odds', 'focus', 'plan', 'mood', 'speed'];
+export const TRAIT_MAX = 10;
+const preset = (...values) => Object.fromEntries(TRAITS.map((name, i) => [name, values[i]]));
+export const PRESETS = {
+  1: preset(2, 2, 8, 2, 2, 0, 6, 5),
+  2: preset(4, 4, 5, 4, 4, 3, 5, 5),
+  3: preset(6, 5, 4, 6, 5, 6, 4, 5),
+  4: preset(8, 7, 2, 8, 7, 9, 2, 5),
+  5: preset(10, 10, 0, 10, 10, 10, 0, 5),
 };
+// The preset with exactly these traits, or null when they are the host's own mix.
+export const levelOf = traits => Number(Object.keys(PRESETS).find(n => TRAITS.every(k => PRESETS[n][k] === traits[k]))) || null;
+
+const SEE = [.4, .5, .6, .65, .7, .75, .8, .85, .9, .95, 1]; // how firmly a card sticks when someone else turns it over
+const KEEP = [.6, .7, .8, .83, .86, .885, .91, .93, .95, .975, 1]; // what is left of a memory after each turn
+const ROOM = [3, 4, 5, 6, 7, 8, 9, 10, 12, 16, 99];
+const DEALS = [6, 10, 16, 22, 30, 45, 70, 100, 150, 250, 400]; // imagined deals: fewer means rougher odds
+const SLOPPY = [.15, .11, .08, .067, .055, .045, .035, .027, .02, .01, 0]; // how far a choice may stray from the best
+export const skillOf = t => ({
+  see: SEE[t.memory], keep: KEEP[t.memory], room: ROOM[t.room], slip: t.mixups / 100, deals: DEALS[t.odds], sloppy: SLOPPY[t.focus],
+  plan: t.plan / 10, guard: Math.max(0, t.plan - 7) / 60, // the best planners also avoid showing cards that help the next players
+  mood: t.mood / 100, curious: t.mood / 100,
+  pace: 2 ** ((5 - t.speed) / 4), // from about 2.4 times as long to 0.4
+});
+export const SKILL = Object.fromEntries(Object.entries(PRESETS).map(([n, t]) => [n, skillOf(t)]));
 
 // ---- Memory ----------------------------------------------------------------
 // A fact is a card and where it was seen: { m: place in the middle, v } or { id: player,
@@ -52,13 +70,13 @@ export function turnPassed(mind, skill, g, taken, rng = Math.random) {
     for (const f of mind.facts) if (f.id !== undefined && f.p !== null) f.p -= taken.low[f.id] ?? 0;
     mind.facts = mind.facts.filter(f => f.v !== taken.v && (f.id === undefined ? g.middle[f.m] != null : f.p === null || (f.p >= 0 && f.p < count(f.id))));
   }
-  if (skill.keep === 1) return;
+  if (skill.keep === 1 && !skill.slip && skill.room > 36) return; // nothing is ever lost
   for (const f of mind.facts) f.k *= skill.keep ** (1 / f.n); // cards seen more often last longer
   // Too much to hold at once: the faintest go first.
   mind.facts.sort((a, b) => b.k - a.k).forEach((f, i) => { if (i >= skill.room) f.k *= .5; });
   mind.facts = mind.facts.filter(f => f.k > .06);
   for (const f of mind.facts) {
-    if (rng() > skill.slip * (1 - f.k) * 4) continue;
+    if (rng() > skill.slip * (.1 + (1 - f.k) * 3.6)) continue;
     const step = rng() < .5 ? -1 : 1; // mixed up with the card or number next to it
     if (f.id !== undefined) f.v = Math.min(12, Math.max(1, f.v + step));
     else if (g.middle[f.m + step] != null && !mind.facts.some(x => x.id === undefined && x.m === f.m + step)) f.m += step;

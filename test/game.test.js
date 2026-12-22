@@ -5,7 +5,7 @@ import { stamped } from '../stamp.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, reveal, settle, winsNow, pickSwap, resume, viewFor, links, winningSets, DEAL } from '../docs/game.js';
-import { SKILL, newMind, sawCard, chooseMove, chooseSwap } from '../docs/bot.js';
+import { SKILL, PRESETS, TRAITS, skillOf, levelOf, newMind, sawCard, chooseMove, chooseSwap } from '../docs/bot.js';
 import { Room, cleanName } from '../docs/room.js';
 
 const rnd = n => Math.floor(Math.random() * n);
@@ -474,6 +474,27 @@ test('bots: play whole games in a room, alone and in teams, at every level', () 
     assert.ok(!box.some(([, m]) => m.minds || m.game?.minds), 'what bots remember stays on the server');
     if (coop) { say({ t: 'lobby' }); assert.ok(room.players.every(p => !p.bot || room.teams[p.id] === undefined), 'bots free their places for people'); }
   }
+});
+
+test('bots: traits can be set one by one, and a level is a preset of them', () => {
+  const { room, box } = clockwork(), say = (m, k = human) => room.message(k, m), other = 'secret-key-number-2';
+  room.join(human, { name: 'A', create: true });
+  room.join(other, { name: 'B' });
+  say({ t: 'bot' });
+  assert.deepEqual(room.traits, PRESETS[3]);
+  for (const m of [{ name: 'memory', value: 11 }, { name: 'memory', value: 1.5 }, { name: 'constructor', value: 1 }]) say({ t: 'trait', ...m });
+  say({ t: 'trait', name: 'memory', value: 0 }, other);
+  assert.equal(levelOf(room.traits), 3, 'only the host, only real traits and values');
+  say({ t: 'trait', name: 'memory', value: 10 });
+  assert.equal(levelOf(room.traits), null);
+  assert.equal(box.at(-1)[1].traits.memory, 10);
+  assert.equal(PRESETS[3].memory, 6, 'presets never change');
+  assert.equal(new Room({ send() {}, save() {}, later: () => () => {} }, JSON.parse(JSON.stringify(room))).traits.memory, 10);
+  for (const [name, value] of Object.entries(PRESETS[5])) say({ t: 'trait', name, value });
+  assert.equal(room.level, 5, 'ending up on a preset counts as that level');
+  say({ t: 'level', level: 2 });
+  assert.deepEqual(room.traits, PRESETS[2]);
+  for (const value of [0, 10]) for (const n of Object.values(skillOf(Object.fromEntries(TRAITS.map(k => [k, value]))))) assert.ok(Number.isFinite(n));
 });
 
 test('bots: stop while someone is away, and carry on after a server restart', () => {

@@ -71,6 +71,7 @@ const SIGNAL = '<path d="M2.5 9a14 14 0 0 1 19 0M6 12.8a9 9 0 0 1 12 0M9.3 16.4a
 const CROSS = '<path d="M6 6l12 12M18 6L6 18"/>';
 const STOP = '<circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx=".5"/>';
 const PEN = '<path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/>', CROWN = '<path d="M4 18h16M4.5 14.5 3 6.5l5 3.5 4-6 4 6 5-3.5-1.5 8z"/>';
+const SLIDERS = '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>';
 const EXIT = '<path d="M14 4H6v16h8M11 12h10M17.5 8.5 21 12l-3.5 3.5"/>', BUG = '<path d="M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM4 8l4 2M20 8l-4 2M3.5 13H8M16 13h4.5M4 19l4-2M20 19l-4-2"/>';
 // Words on wide screens, icons on phones.
 const tool = (path, label, onclick, cls = '') => el('button.link.tool' + cls, { onclick, title: label, ariaLabel: label }, icon(path), el('span.word', {}, label));
@@ -382,6 +383,13 @@ function quit(error) {
   history.replaceState(null, '', location.pathname + location.search);
   home(error);
 }
+// One place for everything at the table that isn't part of playing.
+const option = (path, label, go, cls = '') => el('button.btn.option' + cls, { type: 'button', onclick: e => { e.currentTarget.closest('dialog').close(); go(); } }, icon(path), label);
+function settings() {
+  dialog(el('h2', {}, t('settings')), el('.options', {}, option(SIGNAL, t('connInfo'), connInfo), table.end, option(EXIT, t('leave'), leave, '.danger')),
+    close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close')))).classList.add('settings');
+}
+const closeSettings = () => document.querySelector('dialog.settings')?.close(); // when the table goes away
 function endGame() {
   dialog(el('h2', {}, t('endSure')), el('p', {}, t('endText')), close => el('.row', {},
     el('button.btn.primary', { onclick: () => { close(); net?.send({ t: 'lobby' }); } }, t('endGame')), el('button.btn', { onclick: close }, t('keepPlaying'))));
@@ -445,7 +453,7 @@ function qr() {
   return box;
 }
 
-const screen = node => { table = null; sticky(null); $app.replaceChildren(node); };
+const screen = node => { table = null; closeSettings(); sticky(null); $app.replaceChildren(node); };
 
 // ---- Home ------------------------------------------------------------------
 // Takes the button away once its time is up or everyone has left the room.
@@ -594,9 +602,10 @@ function buildTable(g) {
   T.slot = el('.selfslot'); // on phones with 5 or 6 players you sit among the others
   T.root.append(T.slot);
 
+  T.end = option(STOP, t('endGame'), endGame); // shown in the settings, to the host only
   T.view = el('.game', {},
     el('header.top', {}, T.self, T.debug = el('span'),
-      tool(BOOK, t('rulesShort'), howTo), T.end = tool(STOP, t('endGame'), endGame), tool(EXIT, t('leave'), leave), languageButton(), themeButton(), T.board),
+      tool(BOOK, t('rulesShort'), howTo), tool(SLIDERS, t('settings'), settings), languageButton(), themeButton(), T.board),
     T.root, T.mine);
   T.place = () => (small.matches && n > 4 ? T.slot : T.view.firstChild).prepend(T.self);
   T.place();

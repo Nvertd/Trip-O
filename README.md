@@ -25,6 +25,9 @@ their sets and can secretly swap a card with their partner.
 The game speaks English, Traditional Chinese and Japanese. It follows the device's
 language, and players can switch with the globe button.
 
+At the table, the **Settings** button holds connection info, ending the game (host only)
+and leaving.
+
 There is no build step. The page in `docs/` is served as it is.
 
 ## Try it on your computer

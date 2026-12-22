@@ -317,6 +317,8 @@ dialog { border: 0; border-radius: 18px; padding: 28px; width: min(460px, calc(1
 dialog:focus { outline: none; }
 dialog::backdrop { background: #232b4273; }
 dialog form, dialog > div { display: grid; gap: 20px; }
+dialog > .countdown { inset: 0; width: auto; height: auto; }
+dialog > .countdown rect { rx: 16.5px; }
 dialog .options { display: grid; gap: 10px; }
 .option { display: flex; align-items: center; gap: 12px; min-height: 52px; text-align: left; }
 dialog dl { display: grid; gap: 14px; }

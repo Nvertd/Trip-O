@@ -385,9 +385,13 @@ function quit(error) {
 }
 // One place for everything at the table that isn't part of playing.
 const option = (path, label, go, cls = '') => el('button.btn.option' + cls, { type: 'button', onclick: e => { e.currentTarget.closest('dialog').close(); go(); } }, icon(path), label);
+const SETTINGS_MS = 3000; // the window closes by itself after this long
 function settings() {
-  dialog(el('h2', {}, t('settings')), el('.options', {}, option(SIGNAL, t('connInfo'), connInfo), table.end, option(EXIT, t('leave'), leave, '.danger')),
-    close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close')))).classList.add('settings');
+  const d = dialog(el('h2', {}, t('settings')), el('.options', {}, option(SIGNAL, t('connInfo'), connInfo), table.end, option(EXIT, t('leave'), leave, '.danger')),
+    close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
+  d.classList.add('settings');
+  countdown(d, SETTINGS_MS);
+  setTimeout(() => d.close(), SETTINGS_MS);
 }
 const closeSettings = () => document.querySelector('dialog.settings')?.close(); // when the table goes away
 function endGame() {
@@ -478,7 +482,7 @@ function home(error) {
   const invited = codeFromLink(), until = Number(store.get('lastAt' + mySlot)) + BACK_MS;
   if (Date.now() >= until) store.set('last' + mySlot, '');
   const last = store.get('last' + mySlot);
-  const back = last && last !== invited && el('button.btn.primary', { onclick: () => enter(last, false) }, t('backTo', { code: last }));
+  const back = last && !invited && el('button.btn.primary', { onclick: () => enter(last, false) }, t('backTo', { code: last }));
   const create = el('button.btn' + (back ? '' : '.primary'), { onclick: () => enter(newCode(), true, wantDebug) }, t('createRoom'));
   const err = el('p.error', { role: 'alert', hidden: !error }, error || '');
   const draft = { ...me, changed: () => saveMe(draft) };

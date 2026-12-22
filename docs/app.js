@@ -4,7 +4,7 @@ import { t, LANGUAGES, language, setLanguage } from './strings.js';
 import { randomName } from './names.js';
 import { BACKEND, LOG_REPO, LOG_BRANCH, GAMES_URL } from './config.js';
 import { cleanName, NAME_MAX, MISS_MS, HIT_MS, MESSAGE_MS, BETWEEN_MS } from './room.js';
-import { LEVELS, TRAITS, TRAIT_MAX, levelOf } from './bot.js';
+import { LEVELS, PRESETS, TRAITS, TRAIT_MAX, levelOf } from './bot.js';
 import qrcode from './vendor/qrcode.js';
 
 const BUILD = document.querySelector('meta[name=build]')?.content || 'unknown'; // changes with every update
@@ -369,6 +369,7 @@ function onMessage(msg) {
   if (msg.t === 'state') {
     if (!state) { history.replaceState(null, '', '#' + code); store.set('room' + mySlot, code); store.set('last' + mySlot, code); if (msg.debug) net.send({ t: 'note', text: device() }); }
     state = msg;
+    keepWanted();
     store.set('lastAt' + mySlot, Date.now());
   }
   if (state) render();
@@ -527,37 +528,55 @@ let dragging = false; // the page is not rebuilt under a slider that is being mo
 for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => {
   if (dragging) setTimeout(() => { dragging = false; if (state) render(); });
 });
-function slide(name, props, show, send) {
-  const label = el('output', {}, show(props.value));
-  const input = el('input', { type: 'range', step: 1, ...props, onpointerdown: () => { dragging = !props.disabled; },
-    oninput: () => { label.textContent = show(input.value); fill(); }, onchange: () => send(Number(input.value)) });
-  const fill = () => input.style.setProperty('--at', (input.value - props.min) / (props.max - props.min)); // colors the track up to the handle
-  fill();
-  input.dataset.name = name;
-  return [input, label];
+// A change shows at once, here and in every slider it affects. The server's answers may
+// still be on their way, so for a moment they do not overrule what the host just set.
+let wanted = null;
+function setBots(msg, level, traits) {
+  wanted = { level, traits, until: Date.now() + 2000 };
+  Object.assign(state, { level, traits });
+  net.send(msg);
+  paintBots();
 }
-function traitSliders(host) {
-  const rows = TRAITS.map(name => {
-    const [input, label] = slide(name, { min: 0, max: TRAIT_MAX, value: state.traits[name], disabled: !host, ariaLabel: t('trait_' + name) }, String, value => net.send({ t: 'trait', name, value }));
-    return el('.level', {}, el('.levelname', {}, el('span', {}, t('trait_' + name)), label), input, el('small.muted', {}, t('hint_' + name)));
-  });
-  const box = el('details.advanced', { open: advanced, ontoggle: () => { advanced = box.open; } }, el('summary', {}, t('advanced')), el('.traits', {}, rows));
-  return box;
+const keepWanted = () => {
+  if (wanted && Date.now() > wanted.until) wanted = null;
+  if (wanted) Object.assign(state, { level: wanted.level, traits: wanted.traits });
+};
+let paintBots = () => {};
+function slide(name, props, onMove) {
+  const label = el('output');
+  const input = el('input', { type: 'range', step: 1, ...props, onpointerdown: () => { dragging = !props.disabled; }, oninput: () => onMove(Number(input.value)) });
+  input.dataset.name = name;
+  const set = (value, text) => {
+    if (Number(input.value) !== value) input.value = value;
+    input.style.setProperty('--at', (value - props.min) / (props.max - props.min)); // colors the track up to the handle
+    label.textContent = text;
+  };
+  return { input, label, set };
 }
 function botPicker(host) {
   const bots = state.players.some(p => p.bot);
   if (!host && !bots) return null;
   const add = host && state.players.length < MAX_PLAYERS && el('button.btn.addbot', { type: 'button', onclick: () => net.send({ t: 'bot' }) }, icon(ROBOT), t('addBot'));
   if (!bots) return add || null;
-  const custom = !levelOf(state.traits), choose = level => net.send({ t: 'level', level });
-  const [slider, label] = slide('level', { min: 1, max: LEVELS, value: state.level, disabled: !host, ariaLabel: t('botLevel') }, n => `${n} / ${LEVELS}`, choose);
-  if (custom) {
-    label.textContent = t('custom');
-    slider.classList.add('custom');
-    slider.onclick = () => choose(Number(slider.value)); // the same level again brings its preset back
-  }
-  return el('.bots' + (add ? '' : '.full'), {}, el('.level', {}, el('.levelname', {}, el('span', {}, t('botLevel')), label), slider,
-    el('.notches', { ariaHidden: 'true' }, Array.from({ length: LEVELS }, () => el('i')))), add, traitSliders(host));
+  const choose = level => setBots({ t: 'level', level }, level, { ...PRESETS[level] });
+  const master = slide('level', { min: 1, max: LEVELS, disabled: !host, ariaLabel: t('botLevel') }, choose);
+  // Tapping the same level again brings its preset back.
+  master.input.onclick = () => { if (!levelOf(state.traits)) choose(Number(master.input.value)); };
+  const traits = TRAITS.map(name => [name, slide(name, { min: 0, max: TRAIT_MAX, disabled: !host, ariaLabel: t('trait_' + name) }, value => {
+    const next = { ...state.traits, [name]: value };
+    setBots({ t: 'trait', name, value }, levelOf(next) ?? state.level, next);
+  })]);
+  paintBots = () => {
+    const custom = !levelOf(state.traits);
+    master.set(state.level, custom ? t('custom') : `${state.level} / ${LEVELS}`);
+    master.input.classList.toggle('custom', custom);
+    for (const [name, s] of traits) s.set(state.traits[name], String(state.traits[name]));
+  };
+  paintBots();
+  const box = el('details.advanced', { open: advanced, ontoggle: () => { advanced = box.open; } }, el('summary', {}, t('advanced')),
+    el('.traits', {}, traits.map(([name, s]) => el('.level', {}, el('.levelname', {}, el('span', {}, t('trait_' + name)), s.label), s.input, el('small.muted', {}, t('hint_' + name))))));
+  return el('.bots' + (add ? '' : '.full'), {}, el('.level', {}, el('.levelname', {}, el('span', {}, t('botLevel')), master.label), master.input,
+    el('.notches', { ariaHidden: 'true' }, Array.from({ length: LEVELS }, () => el('i')))), add, box);
 }
 
 function modePicker(host, online) {

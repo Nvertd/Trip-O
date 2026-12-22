@@ -6,7 +6,7 @@
   --bg: #36393f; --surface: #2f3136; --raise: #40444b; --ink: #f0f1f2; --muted: #b9bbbe; --line: #4f545c;
   --solid: #e3e5e8; --on-solid: #202225; --error: #ff9a8c;
   --back: #565c67; --back-mark: #3d424b;
-  --pick: #fbc02d; --on-pick: #202225; --turn: #c950e8; --focus: #8ea1ff;
+  --pick: #fbc02d; --on-pick: #202225; --turn: #c950e8; --accent: var(--turn); --focus: #8ea1ff;
   /* Card numbers, lightened only where a dark card needs it */
   --face: #1e1f22; --face-line: #5d6470; --chip: #1e1f22;
   --n1: #c55ecf; --n2: #df7926; --n3: #4373c7; --n4: #df534e; --n5: #e34f9b; --n6: #89c658; --n7: #a4791e; --n8: #3f9b31; --n9: #d12959; --n10: #e0990b; --n11: #cad61f; --n12: #38b08e;
@@ -305,12 +305,17 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .bots.full { grid-template-columns: 1fr; }
 .level { display: grid; gap: 4px; }
 .levelname { display: flex; justify-content: space-between; font-size: .9375rem; font-weight: 600; }
-.level input { width: 100%; height: 24px; margin: 0; accent-color: var(--solid); cursor: pointer; }
+.level input { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; margin: 0; background: none; border-radius: 6px; cursor: pointer; }
+.level input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--accent) calc(9px + var(--at) * (100% - 18px)), var(--line) 0); }
+.level input::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--accent) calc(9px + var(--at) * (100% - 18px)), var(--line) 0); }
+.level input::-webkit-slider-thumb { -webkit-appearance: none; margin-top: -6px; width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--solid); box-shadow: 0 1px 4px #0006; }
+.level input::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--solid); box-shadow: 0 1px 4px #0006; }
+.level input:disabled { opacity: .6; }
 .level input:disabled { cursor: default; }
 .level input.custom { opacity: .5; }
 .advanced { grid-column: 1 / -1; }
 .traits { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px 24px; margin-top: 8px; }
-.notches { display: flex; justify-content: space-between; padding: 0 7px; margin-top: -4px; }
+.notches { display: flex; justify-content: space-between; padding: 0 8px; margin-top: -4px; }
 .notches i { width: 2px; height: 6px; border-radius: 1px; background: var(--muted); }
 .tip { color: var(--muted); border: 1.5px dashed var(--line); border-radius: 10px; padding: 10px 14px; font-size: .9375rem; }
 .modes { display: grid; gap: 14px; }

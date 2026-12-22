@@ -530,7 +530,9 @@ for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => 
 function slide(name, props, show, send) {
   const label = el('output', {}, show(props.value));
   const input = el('input', { type: 'range', step: 1, ...props, onpointerdown: () => { dragging = !props.disabled; },
-    oninput: () => { label.textContent = show(input.value); }, onchange: () => send(Number(input.value)) });
+    oninput: () => { label.textContent = show(input.value); fill(); }, onchange: () => send(Number(input.value)) });
+  const fill = () => input.style.setProperty('--at', (input.value - props.min) / (props.max - props.min)); // colors the track up to the handle
+  fill();
   input.dataset.name = name;
   return [input, label];
 }

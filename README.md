@@ -88,6 +88,7 @@ The target repository is set in `docs/config.js`.
 | `docs/net.js` | The two connection methods |
 | `docs/addressbar.js` | Keeps the address bar shrunk on iPhones, once a swipe has hidden it |
 | `docs/debuglog.js` | Debug mode's log entries and the files made from them |
+| `docs/tips.js` | Quick explanations on hover, made from each `title` |
 | `docs/config.js` | The switch between them |
 | `docs/app.js`, `docs/style.css` | Interface |
 | `docs/changes.js` | The change log on the home page: add what players would notice |

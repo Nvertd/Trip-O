@@ -5,6 +5,7 @@ import { CHANGES } from './changes.js';
 import { randomName } from './names.js';
 import { BACKEND, LOG_REPO, LOG_BRANCH, GAMES_URL } from './config.js';
 import { cleanName, NAME_MAX, MISS_MS, HIT_MS, COLLECT_MS, MESSAGE_MS, BETWEEN_MS } from './room.js';
+import './tips.js';
 import { entryName, logFile, githubLink } from './debuglog.js';
 import { keepBarShrunk, barShowing } from './addressbar.js';
 import { LEVELS, PRESETS, TRAITS, TRAIT_MAX, levelOf } from './bot.js';

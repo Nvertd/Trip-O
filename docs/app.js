@@ -5,7 +5,7 @@ import { CHANGES } from './changes.js';
 import { randomName } from './names.js';
 import { BACKEND, LOG_REPO, LOG_BRANCH, GAMES_URL } from './config.js';
 import { cleanName, NAME_MAX, MISS_MS, HIT_MS, COLLECT_MS, MESSAGE_MS, BETWEEN_MS } from './room.js';
-import { keepBarShrunk } from './addressbar.js';
+import { keepBarShrunk, barShowing } from './addressbar.js';
 import { LEVELS, PRESETS, TRAITS, TRAIT_MAX, levelOf } from './bot.js';
 import qrcode from './vendor/qrcode.js';
 
@@ -110,36 +110,26 @@ function languageButton() {
   return box;
 }
 const FULL = '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', UNFULL = '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>';
-const SHARE = '<path d="M12 15V3M8 6.500 12 3l4 3.500M8 10H5.500v11h13V10H16"/>';
 const page = document.documentElement;
 const isFull = () => Boolean(document.fullscreenElement ?? document.webkitFullscreenElement);
-const canFull = document.fullscreenEnabled ?? document.webkitFullscreenEnabled ?? false;
-const fromHomeScreen = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
-// iPhones only let videos go full screen, so there the button explains the Home Screen way.
-// A share sheet opened from here would not list "Add to Home Screen": only the browser's own does.
+// Not on iPhones: they only let videos go full screen, so swipeTip helps there instead.
+const canFull = (document.fullscreenEnabled || document.webkitFullscreenEnabled) && !/iPhone|iPod/.test(navigator.userAgent);
 function fullButton() {
-  if (canFull) {
-    const b = el('button.link.iconbtn.fullbtn', { type: 'button', onclick: async () => {
-      try {
-        if (isFull()) await (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
-        else await (page.requestFullscreen ?? page.webkitRequestFullscreen).call(page);
-      } catch {} // refused by the browser: nothing changes
-    } });
-    paintFull(b);
-    return b;
-  }
-  if (fromHomeScreen || !/iPhone|iPod/.test(navigator.userAgent)) return null;
-  return el('button.link.iconbtn', { type: 'button', title: t('fullOn'), ariaLabel: t('fullOn'), onclick: homeScreenTip }, icon(FULL));
+  if (!canFull) return null;
+  const b = el('button.link.iconbtn.fullbtn', { type: 'button', onclick: async () => {
+    try {
+      if (isFull()) await (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
+      else await (page.requestFullscreen ?? page.webkitRequestFullscreen).call(page);
+    } catch {} // refused by the browser: nothing changes
+  } });
+  paintFull(b);
+  return b;
 }
 function paintFull(b) {
   b.replaceChildren(icon(isFull() ? UNFULL : FULL));
   b.title = b.ariaLabel = t(isFull() ? 'fullOff' : 'fullOn');
 }
 for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => document.querySelectorAll('.fullbtn').forEach(paintFull));
-function homeScreenTip() {
-  dialog(el('h2', {}, t('fullOn')), el('ol.tips', {}, el('li', {}, t('tipShare'), icon(SHARE)), el('li', {}, t('tipAdd')), el('li', {}, t('tipOpen'))),
-    state && el('p.muted', {}, t('tipSeat')), close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
-}
 function themeButton() {
   const root = document.documentElement;
   const b = el('button.link.iconbtn', { type: 'button', onclick: () => {
@@ -433,11 +423,11 @@ function quit(error) {
   history.replaceState(null, '', location.pathname + location.search);
   home(error);
 }
-// One place for everything at the table that isn't part of playing.
+// One place for everything in the room and at the table that isn't part of playing.
 const option = (path, label, go, cls = '') => el('button.btn.option' + cls, { type: 'button', onclick: e => { e.currentTarget.closest('dialog').close(); go(); } }, icon(path), label);
-const SETTINGS_MS = 2500; // the window closes by itself after this long
+const SETTINGS_MS = 3250; // the window closes by itself after this long
 function settings() {
-  const d = dialog(el('h2', {}, t('settings')), el('.options', {}, option(SIGNAL, t('connInfo'), connInfo), table.end, option(EXIT, t('leave'), leave, '.danger')),
+  const d = dialog(el('h2', {}, t('settings')), el('.options', {}, option(SIGNAL, t('connInfo'), connInfo), table?.end, option(EXIT, t('leave'), leave, '.danger')), el('small.muted.build', {}, `build ${BUILD}`),
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
   d.classList.add('settings');
   countdown(d, SETTINGS_MS);
@@ -508,7 +498,52 @@ function qr() {
   return box;
 }
 
-const screen = node => { table = null; closeSettings(); sticky(null); $app.replaceChildren(node); keepBarShrunk(node.matches('.game')); };
+let closeTip; // the swipe prompt, while it shows
+const screen = node => {
+  // The room page is redrawn whenever someone joins or changes something. Settings stays open then.
+  if (!(node.matches('.lobby') && $app.querySelector('.lobby'))) closeSettings();
+  closeTip?.();
+  table = null;
+  sticky(null);
+  $app.replaceChildren(node);
+  keepBarShrunk(node.matches('.game'));
+  closeTip = barShowing() ? swipeTip() : null;
+};
+// A hand that swipes up, leaving a trail.
+const SWIPE = '<svg viewBox="0 0 96 120"><path class="trail" pathLength="1" d="M42 92V22"/><path class="tipend" d="M30 32 42 20l12 12"/><g class="hand"><path d="M36 78V50a6 6 0 0 1 12 0v18l17 4.500a8 8 0 0 1 5.800 9.300L67.500 97a10 10 0 0 1-9.800 8H45a12 12 0 0 1-9.600-4.800L24.500 86a5.500 5.500 0 0 1 8.200-7.300z"/></g></svg>';
+// On iPhones only a finger can shrink the address bar. This asks for that swipe when the table opens
+// with the bar showing. The swipe goes through to the page, and the window leaves as it starts.
+const SWIPE_MS = 4000, SWIPED = 10; // ms, px
+function swipeTip() {
+  const ring = el('span.countdown', { ariaHidden: 'true' }), hand = el('.swipehand', { ariaHidden: 'true' });
+  ring.innerHTML = '<svg><rect pathLength="1"/></svg>';
+  ring.style.setProperty('--ms', SWIPE_MS + 'ms');
+  hand.innerHTML = SWIPE;
+  const tip = el('.swipetip', { role: 'status' }, el('.swipebox', {}, hand, el('h2', {}, t('swipeUp')), el('p.muted', {}, t('swipeWhy')), ring));
+  const listening = new AbortController(), { signal } = listening, top = scrollY;
+  let touching = false, startY = 0;
+  const leave = () => { tip.style.pointerEvents = 'none'; setTimeout(() => tip.remove(), 200); };
+  const close = () => {
+    if (signal.aborted) return;
+    listening.abort();
+    clearTimeout(timer);
+    tip.classList.add('gone');
+    // It must stay under the finger until that lifts. Otherwise the page never hears that it did,
+    // and the swipe can land on the table below instead of the page.
+    if (!touching) leave();
+  };
+  const timer = setTimeout(close, SWIPE_MS);
+  tip.addEventListener('touchstart', e => { touching = true; startY = e.touches[0].clientY; }, { passive: true });
+  tip.addEventListener('touchmove', e => { if (startY - e.touches[0].clientY > SWIPED) close(); }, { passive: true });
+  for (const type of ['touchend', 'touchcancel']) tip.addEventListener(type, e => {
+    touching = e.touches.length > 0;
+    if (signal.aborted && !touching) leave();
+  }, { passive: true });
+  addEventListener('scroll', () => { if (scrollY - top > SWIPED) close(); }, { signal, passive: true });
+  addEventListener('resize', () => { if (!barShowing()) close(); }, { signal });
+  document.body.append(tip);
+  return close;
+}
 
 // ---- Home ------------------------------------------------------------------
 // Takes the button away once its time is up or everyone has left the room.
@@ -661,7 +696,7 @@ function lobby() {
   const sliding = document.activeElement?.dataset?.name; // so the arrow keys keep working
   screen(el('.home.lobby', {}, el('.corner.left', {}, exit), el('.corner', {}, debugTools(),
     el('button.btn.howto', { type: 'button', onclick: howTo }, t('howTo')),
-    el('button.link.iconbtn', { type: 'button', title: t('connInfo'), ariaLabel: t('connInfo'), onclick: connInfo }, icon(SIGNAL)), fullButton(), languageButton(), themeButton()), el('div.homebox', {},
+    el('button.link.iconbtn', { type: 'button', title: t('settings'), ariaLabel: t('settings'), onclick: settings }, icon(SLIDERS)), fullButton(), languageButton(), themeButton()), el('div.homebox', {},
     el('.share', {},
       el('button.qrbtn', { type: 'button', title: t('copyLink'), ariaLabel: t('copyLink'), onclick: copyLink }, qr(), el('small.muted', {}, t('clickCopy'))),
       el('div', {}, el('.coderow', {}, el('h1', {}, code), el('button.iconbtn', { type: 'button', title: t('copyCode'), ariaLabel: t('copyCode'), onclick: copyCode }, icon(COPY))), el('p.muted', {}, t('scanShort')))),

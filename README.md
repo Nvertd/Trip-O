@@ -25,8 +25,9 @@ their sets and can secretly swap a card with their partner.
 The game speaks English, Traditional Chinese and Japanese. It follows the device's
 language, and players can switch with the globe button.
 
-At the table, the **Settings** button holds connection info, ending the game (host only)
-and leaving. It closes by itself after 2.5 seconds.
+In the room and at the table, the **Settings** button holds connection info, leaving and
+the build number, and at the table also ending the game (host only). It closes by itself
+after 3.25 seconds.
 
 The host can fill seats with bots at five levels. A bot sees only what a person in its
 seat would see. Lower levels forget, mix up cards and misjudge odds, as people do; the
@@ -82,7 +83,7 @@ The target repository is set in `docs/config.js`.
 | `docs/room.js` | The referee: players, turns, timing. Shared by both options |
 | `docs/bot.js` | Computer players: memory, choices and the five levels |
 | `docs/net.js` | The two connection methods |
-| `docs/addressbar.js` | Keeps the address bar shrunk on iPhones |
+| `docs/addressbar.js` | Keeps the address bar shrunk on iPhones, once a swipe has hidden it |
 | `docs/config.js` | The switch between them |
 | `docs/app.js`, `docs/style.css` | Interface |
 | `docs/changes.js` | The change log on the home page: add what players would notice |

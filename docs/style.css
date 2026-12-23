@@ -346,12 +346,11 @@ dialog::backdrop { background: #232b4273; }
 dialog form, dialog > div { display: grid; gap: 20px; }
 dialog > .countdown { inset: 0; width: auto; height: auto; }
 dialog > .countdown rect { rx: 16.5px; }
+dialog > .build { display: block; margin-top: 12px; }
 dialog .options { display: grid; gap: 10px; }
 .option { display: flex; align-items: center; gap: 12px; min-height: 52px; text-align: left; }
 dialog dl { display: grid; gap: 14px; }
 dialog dt { font-weight: 800; }
-.tips { padding-left: 22px; display: grid; gap: 10px; }
-.tips .icon { display: inline-block; vertical-align: -4px; margin-left: 6px; }
 .timeline { list-style: none; padding: 0; max-height: min(440px, calc(100dvh - 220px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .timeline li { display: grid; grid-template-columns: 84px 1fr; gap: 36px; padding: 13px 8px 13px 0; position: relative; }
 .timeline time { text-align: right; color: var(--muted); font-size: .875rem; line-height: 1.45rem; white-space: nowrap; }
@@ -489,8 +488,25 @@ dialog .pairs { display: grid; gap: 8px; }
 .barroom { overscroll-behavior: none; scroll-snap-type: y mandatory; scrollbar-width: none; }
 .barroom .barstop { display: block; }
 .barroom body { height: calc(100vh + 1600px); }
-.barroom .game { position: fixed; inset: 0 0 auto; height: 100dvh; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
-/* Safari ignores taps in the lowest 44px while its bar is shrunk. */
-.barstrip .mine { padding-bottom: 52px; }
-.barstrip dialog { max-height: calc(100dvh - 104px); }
-.barstrip .veil { padding-bottom: 52px; }
+.barroom .game { position: fixed; inset: 0 0 auto; height: 100dvh; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* Safari takes taps near the bottom for itself while its bar is shrunk, and brings the bar back.
+   Its 44px is not the whole story: buttons 60 to 96px up still did that on an iPhone (iOS 27).
+   Not in Safari's Compact layout, where addressbar.js leaves this out. */
+.barstrip { --strip: 96px; }
+.barstrip .game { padding-bottom: var(--strip); }
+.barstrip dialog { max-height: calc(100dvh - 2 * var(--strip)); }
+.barstrip .veil { padding-bottom: var(--strip); }
+/* Asks for the swipe that shrinks the bar. */
+.swipetip { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--bg) 55%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); animation: fade .3s; transition: opacity .15s; user-select: none; -webkit-user-select: none; }
+.swipetip.gone { opacity: 0; }
+.swipebox { position: relative; display: grid; justify-items: center; gap: 4px; width: min(280px, 100%); padding: 24px 24px 28px; border-radius: 18px; background: var(--surface); text-align: center; box-shadow: 0 18px 60px #0009; animation: rise .35s var(--ease); }
+.swipebox > .countdown { inset: 0; width: auto; height: auto; }
+.swipebox > .countdown rect { rx: 16.5px; }
+.swipehand svg { display: block; width: 168px; height: 210px; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.swipehand .trail, .swipehand .tipend { stroke: var(--accent); stroke-width: 5; }
+.swipehand .trail { stroke-dasharray: 1; animation: trail 1.3s var(--ease) infinite; }
+.swipehand .tipend { animation: tipend 1.3s var(--ease) infinite; }
+.swipehand .hand { fill: var(--surface); stroke: var(--ink); stroke-width: 4; animation: swipe 1.3s var(--ease) infinite; }
+@keyframes swipe { 0% { transform: translateY(10px); opacity: 0; } 15% { transform: translateY(10px); opacity: 1; } 65%, 80% { transform: translateY(-30px); opacity: 1; } 100% { transform: translateY(-30px); opacity: 0; } }
+@keyframes trail { 0%, 15% { stroke-dashoffset: 1; opacity: 1; } 65%, 80% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes tipend { 0%, 45% { opacity: 0; } 65%, 80% { opacity: 1; } 100% { opacity: 0; } }

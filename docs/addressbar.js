@@ -21,13 +21,15 @@ const probe = unit => {
   return d;
 };
 let small, large;
-const shrunk = () => innerHeight - (large.offsetHeight - small.offsetHeight > 20 ? small.offsetHeight : low) > 45;
+// How much the bar takes when it shows: 40px in Safari's Compact layout, 90 or more elsewhere.
+const range = () => large.offsetHeight - small.offsetHeight;
+const shrunk = () => innerHeight - (range() > 20 ? small.offsetHeight : low) > 25;
 
 function measure() {
   if (innerWidth !== wide) { wide = innerWidth; low = innerHeight; } // the phone was turned
   else if (!typing()) low = Math.min(low, innerHeight);
-  // Safari takes taps near the bottom edge for itself while its bar is shrunk.
-  html.classList.toggle('barstrip', on && safari && shrunk());
+  // Safari takes taps near the bottom edge for itself while its bar is shrunk, except in Compact.
+  html.classList.toggle('barstrip', on && safari && range() > 45 && shrunk());
 }
 function settle() {
   clearTimeout(timer);
@@ -38,6 +40,13 @@ function scrolls(node, dy) {
   for (let e = node; e && e !== document.body && e !== html; e = e.parentElement) {
     const room = e.scrollHeight - e.clientHeight;
     if (room > 1 && /auto|scroll/.test(getComputedStyle(e).overflowY) && (dy > 0 ? e.scrollTop > 0 : e.scrollTop < room - 1)) return true;
+  }
+  return false;
+}
+// Sliders, and things wider than their box, need sideways swipes.
+function slides(node) {
+  for (let e = node; e && e !== document.body && e !== html; e = e.parentElement) {
+    if (e.matches('input') || (e.scrollWidth - e.clientWidth > 1 && /auto|scroll/.test(getComputedStyle(e).overflowX))) return true;
   }
   return false;
 }
@@ -57,6 +66,9 @@ export function keepBarShrunk(yes) {
   update();
 }
 
+// True when the bar is in the way and a swipe up would shrink it.
+export const barShowing = () => on && !shrunk();
+
 if (iPhone) {
   small = probe('svh');
   large = probe('lvh');
@@ -70,17 +82,42 @@ if (iPhone) {
   upright.addEventListener('change', update);
   addEventListener('resize', measure);
   addEventListener('scroll', settle, { passive: true });
+  let touched = null;
+  // Listened to on the touched element itself too: if a redraw takes that off the page mid-swipe,
+  // nothing else hears the rest of the touch.
+  const follow = e => {
+    if (e.target === touched) return;
+    release();
+    touched = e.target;
+    touched.addEventListener('touchmove', move, { passive: false });
+    for (const type of ['touchend', 'touchcancel']) touched.addEventListener(type, lift, { passive: true });
+  };
+  const release = () => {
+    touched?.removeEventListener('touchmove', move);
+    for (const type of ['touchend', 'touchcancel']) touched?.removeEventListener(type, lift);
+    touched = null;
+  };
+  const lift = e => {
+    down = e.touches.length > 0;
+    if (!down) release();
+    settle();
+  };
+  const move = e => {
+    if (!on || !e.cancelable) return;
+    if (e.touches.length > 1) { if (shrunk()) e.preventDefault(); return; }
+    if (!from) return;
+    const dx = e.touches[0].clientX - from.clientX, dy = e.touches[0].clientY - from.clientY;
+    // Decided once, at the first movement. One that starts sideways can still turn up or down, so
+    // those are stopped as well.
+    if (block === null && (dx || dy)) block = (dy > 0 || shrunk()) && !(Math.abs(dy) >= Math.abs(dx) ? scrolls(e.target, dy) : slides(e.target));
+    if (block) e.preventDefault();
+  };
   addEventListener('touchstart', e => {
     down = true;
     block = null;
     from = e.touches.length === 1 ? e.touches[0] : null;
+    follow(e);
   }, { passive: true });
-  for (const type of ['touchend', 'touchcancel']) addEventListener(type, e => { down = e.touches.length > 0; settle(); }, { passive: true });
-  addEventListener('touchmove', e => {
-    if (!on || !from) return;
-    const dx = e.touches[0].clientX - from.clientX, dy = e.touches[0].clientY - from.clientY;
-    // Decided once, at the first movement: sideways ones belong to sliders.
-    if (block === null && (dx || dy)) block = Math.abs(dy) >= Math.abs(dx) && (dy > 0 || shrunk()) && !scrolls(e.target, dy);
-    if (block && e.cancelable) e.preventDefault();
-  }, { passive: false });
+  for (const type of ['touchend', 'touchcancel']) addEventListener(type, lift, { passive: true });
+  addEventListener('touchmove', move, { passive: false });
 }

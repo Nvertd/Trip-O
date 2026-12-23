@@ -3,9 +3,9 @@
 export const CHANGES = [
   {
     date: '2026-12-23',
-    en: ['Collected cards fly to their new owner', 'Change log'],
-    'zh-Hant': ['收集到的牌會飛向得主', '更新紀錄'],
-    ja: ['集めたカードが獲得した人へ飛ぶ演出', '更新履歴'],
+    en: ['Full screen button', 'Collected cards fly to their new owner', 'Change log'],
+    'zh-Hant': ['全螢幕按鈕', '收集到的牌會飛向得主', '更新紀錄'],
+    ja: ['全画面ボタン', '集めたカードが獲得した人へ飛ぶ演出', '更新履歴'],
   },
   {
     date: '2026-12-22',

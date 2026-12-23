@@ -108,6 +108,37 @@ function languageButton() {
   box.append(b);
   return box;
 }
+const FULL = '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', UNFULL = '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>';
+const SHARE = '<path d="M12 15V3M8 6.500 12 3l4 3.500M8 10H5.500v11h13V10H16"/>';
+const page = document.documentElement;
+const isFull = () => Boolean(document.fullscreenElement ?? document.webkitFullscreenElement);
+const canFull = document.fullscreenEnabled ?? document.webkitFullscreenEnabled ?? false;
+const fromHomeScreen = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+// iPhones only let videos go full screen, so there the button explains the Home Screen way.
+// A share sheet opened from here would not list "Add to Home Screen": only the browser's own does.
+function fullButton() {
+  if (canFull) {
+    const b = el('button.link.iconbtn.fullbtn', { type: 'button', onclick: async () => {
+      try {
+        if (isFull()) await (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
+        else await (page.requestFullscreen ?? page.webkitRequestFullscreen).call(page);
+      } catch {} // refused by the browser: nothing changes
+    } });
+    paintFull(b);
+    return b;
+  }
+  if (fromHomeScreen || !/iPhone|iPod/.test(navigator.userAgent)) return null;
+  return el('button.link.iconbtn', { type: 'button', title: t('fullOn'), ariaLabel: t('fullOn'), onclick: homeScreenTip }, icon(FULL));
+}
+function paintFull(b) {
+  b.replaceChildren(icon(isFull() ? UNFULL : FULL));
+  b.title = b.ariaLabel = t(isFull() ? 'fullOff' : 'fullOn');
+}
+for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => document.querySelectorAll('.fullbtn').forEach(paintFull));
+function homeScreenTip() {
+  dialog(el('h2', {}, t('fullOn')), el('ol.tips', {}, el('li', {}, t('tipShare'), icon(SHARE)), el('li', {}, t('tipAdd')), el('li', {}, t('tipOpen'))),
+    state && el('p.muted', {}, t('tipSeat')), close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
+}
 function themeButton() {
   const root = document.documentElement;
   const b = el('button.link.iconbtn', { type: 'button', onclick: () => {
@@ -513,7 +544,7 @@ function home(error) {
     err.textContent = t('err_code');
     err.hidden = false;
   };
-  screen(el('.home', {}, el('.corner.left', {}, el('a.link.iconbtn', { href: GAMES_URL, title: t('allGames'), ariaLabel: t('allGames') }, icon(HOUSE))), el('.corner', {}, languageButton(), themeButton()),
+  screen(el('.home', {}, el('.corner.left', {}, el('a.link.iconbtn', { href: GAMES_URL, title: t('allGames'), ariaLabel: t('allGames') }, icon(HOUSE))), el('.corner', {}, fullButton(), languageButton(), themeButton()),
     el('.corner.low', {}, el('button.link.iconbtn', { type: 'button', title: t('changeLog'), ariaLabel: t('changeLog'), onclick: changeLog }, icon(HISTORY))), el('div.homebox.split', {},
     el('.brand', {}, el('.fan', { ariaHidden: 'true' }, [2, 5, 9].map(faceUp)), el('h1', {}, 'Trip-O'), credit('tribute'), el('p', {}, t('tagline'))),
     el('.setup', {}, profileFields(draft), err,
@@ -629,7 +660,7 @@ function lobby() {
   const sliding = document.activeElement?.dataset?.name; // so the arrow keys keep working
   screen(el('.home.lobby', {}, el('.corner.left', {}, exit), el('.corner', {}, debugTools(),
     el('button.btn.howto', { type: 'button', onclick: howTo }, t('howTo')),
-    el('button.link.iconbtn', { type: 'button', title: t('connInfo'), ariaLabel: t('connInfo'), onclick: connInfo }, icon(SIGNAL)), languageButton(), themeButton()), el('div.homebox', {},
+    el('button.link.iconbtn', { type: 'button', title: t('connInfo'), ariaLabel: t('connInfo'), onclick: connInfo }, icon(SIGNAL)), fullButton(), languageButton(), themeButton()), el('div.homebox', {},
     el('.share', {},
       el('button.qrbtn', { type: 'button', title: t('copyLink'), ariaLabel: t('copyLink'), onclick: copyLink }, qr(), el('small.muted', {}, t('clickCopy'))),
       el('div', {}, el('.coderow', {}, el('h1', {}, code), el('button.iconbtn', { type: 'button', title: t('copyCode'), ariaLabel: t('copyCode'), onclick: copyCode }, icon(COPY))), el('p.muted', {}, t('scanShort')))),
@@ -689,7 +720,7 @@ function buildTable(g) {
   T.end = option(STOP, t('endGame'), endGame); // shown in the settings, to the host only
   T.view = el('.game', {},
     el('header.top', {}, T.self, T.debug = el('span'),
-      tool(BOOK, t('rulesShort'), howTo), tool(SLIDERS, t('settings'), settings), languageButton(), themeButton(), T.board),
+      tool(BOOK, t('rulesShort'), howTo), tool(SLIDERS, t('settings'), settings), fullButton(), languageButton(), themeButton(), T.board),
     T.root, T.mine);
   T.place = () => (small.matches && n > 4 ? T.slot : T.view.firstChild).prepend(T.self);
   T.place();

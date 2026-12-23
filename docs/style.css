@@ -104,7 +104,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 
 .corner { position: absolute; top: 8px; right: 16px; display: flex; }
 .corner.left { right: auto; left: 16px; }
-.corner.low { top: auto; bottom: 8px; }
+.corner.low { top: auto; bottom: max(8px, env(safe-area-inset-bottom)); }
 .corner a { color: inherit; }
 .lobby .corner.left svg { transform: scaleX(-1); } /* the arrow points out of the room */
 .icon { display: grid; place-items: center; }
@@ -350,6 +350,8 @@ dialog .options { display: grid; gap: 10px; }
 .option { display: flex; align-items: center; gap: 12px; min-height: 52px; text-align: left; }
 dialog dl { display: grid; gap: 14px; }
 dialog dt { font-weight: 800; }
+.tips { padding-left: 22px; display: grid; gap: 10px; }
+.tips .icon { display: inline-block; vertical-align: -4px; margin-left: 6px; }
 .timeline { list-style: none; padding: 0; max-height: min(440px, calc(100dvh - 220px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .timeline li { display: grid; grid-template-columns: 84px 1fr; gap: 36px; padding: 13px 8px 13px 0; position: relative; }
 .timeline time { text-align: right; color: var(--muted); font-size: .875rem; line-height: 1.45rem; white-space: nowrap; }
@@ -473,3 +475,11 @@ dialog .pairs { display: grid; gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } 
   .card.pick .inner { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--pick); } }
+/* Room for one more icon at the top of the room page on small phones. */
+@media (max-width: 420px) {
+  .lobby .corner { right: 8px; }
+  .lobby .corner.left { right: auto; left: 8px; }
+  .lobby .corner:not(.left) > .iconbtn, .lobby .corner .language .iconbtn { min-width: 34px; padding: 0; }
+  .lobby .howto { padding: 0 10px; margin-right: 2px; }
+  .lobby .debugtag { padding: 0 4px; font-size: .875rem; }
+}

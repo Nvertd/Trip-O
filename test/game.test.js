@@ -596,7 +596,10 @@ test('bots: never use a hidden card, take a sure win, and forget only below leve
 test('change log: newest first, and complete in every language', () => {
   const dates = CHANGES.map(c => c.date);
   assert.deepEqual(dates, [...new Set(dates)].sort().reverse());
-  for (const c of CHANGES) for (const tag of Object.keys(STRINGS)) assert.equal(c[tag]?.length, c.en.length, c.date + ' ' + tag);
+  for (const x of CHANGES.flatMap(c => c.items)) {
+    for (const tag of Object.keys(STRINGS)) assert.ok(x[tag], x.en + ' ' + tag);
+    assert.match(x.build, /^([0-9a-f]{7})?$/, x.en + ': run `npm run stamp`');
+  }
 });
 
 test('every language has every text, with the same blanks to fill in', () => {

@@ -591,6 +591,49 @@ function watchBack(button, room, until, gone) {
   };
   check();
 }
+// The three cards on the home page, only for fun. They lean toward the mouse, a tap turns one
+// over to a new number, and three of a kind take a hop. Now and then one turns by itself.
+const HERO_IDLE_MS = 5000, HERO_TURN_MS = 300, calm = matchMedia('(prefers-reduced-motion: reduce)');
+function heroCards() {
+  const nums = [2, 5, 9], cards = nums.map(faceUp), fan = el('.fan.dealing', { ariaHidden: 'true' }, cards);
+  let touched = Date.now();
+  const lean = e => cards.forEach(c => {
+    const r = c.getBoundingClientRect(), part = d => Math.max(-1, Math.min(1, d / (r.width * 1.5)));
+    c.style.setProperty('--ry', e ? part(e.clientX - r.left - r.width / 2) * 20 + 'deg' : '0deg');
+    c.style.setProperty('--rx', e ? part(r.top + r.height / 2 - e.clientY) * 16 + 'deg' : '0deg');
+  });
+  const turn = i => {
+    const c = cards[i], friend = nums[(i + 1 + Math.floor(Math.random() * 2)) % 3];
+    if (c.turning) return;
+    let n = friend; // half the time it matches another card, so a set comes up soon
+    while (n === nums[i] || (n === friend && Math.random() < .5)) n = 1 + Math.floor(Math.random() * 12);
+    nums[i] = n;
+    c.turning = true;
+    fan.classList.remove('set');
+    showCard(c, 0);
+    setTimeout(() => {
+      showCard(c, n);
+      c.turning = false;
+      if (nums.every(m => m === n) && !cards.some(x => x.turning)) fan.classList.add('set');
+    }, HERO_TURN_MS);
+  };
+  cards.forEach((c, i) => {
+    c.style.setProperty('--i', i);
+    c.onclick = () => { touched = Date.now(); turn(i); };
+  });
+  setTimeout(() => fan.classList.remove('dealing'), 1200);
+  // Everything here stops by itself once the page has moved on.
+  const over = new AbortController(), on = (type, f) => addEventListener(type, e => (fan.isConnected ? f(e) : over.abort()), { signal: over.signal });
+  on('pointermove', e => { if (e.pointerType === 'mouse') lean(e); });
+  on('pointerdown', e => { if (e.pointerType !== 'mouse' && fan.contains(e.target)) lean(e); });
+  for (const type of ['pointerup', 'pointercancel']) on(type, e => { if (e.pointerType !== 'mouse') lean(); });
+  document.documentElement.addEventListener('pointerleave', () => lean(), { signal: over.signal });
+  const idle = setInterval(() => {
+    if (!fan.isConnected) { clearInterval(idle); over.abort(); }
+    else if (!document.hidden && !calm.matches && Date.now() - touched >= HERO_IDLE_MS) turn(Math.floor(Math.random() * 3));
+  }, HERO_IDLE_MS);
+  return fan;
+}
 function home(error) {
   const invited = codeFromLink(), until = Number(store.get('lastAt' + mySlot)) + BACK_MS;
   if (Date.now() >= until) store.set('last' + mySlot, '');
@@ -608,7 +651,7 @@ function home(error) {
     err.hidden = false;
   };
   screen(el('.home', {}, el('.corner.left', {}, el('a.link.iconbtn', { href: GAMES_URL, title: t('allGames'), ariaLabel: t('allGames') }, icon(HOUSE))), el('.corner', {}, fullButton(), languageButton(), themeButton()), el('div.homebox.split', {},
-    el('.brand', {}, el('.fan', { ariaHidden: 'true' }, [2, 5, 9].map(faceUp)), el('h1', {}, 'Trip-O'), credit('tribute'), el('p', {}, t('tagline'))),
+    el('.brand', {}, document.querySelector('.fan') ?? heroCards(), el('h1', {}, 'Trip-O'), credit('tribute'), el('p', {}, t('tagline'))),
     el('.setup', {}, profileFields(draft), err,
     el('.actions', {},
       back,

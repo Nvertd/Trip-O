@@ -6,6 +6,7 @@ export const CHANGES = [
   {
     date: '2026-12-23',
     items: [
+      { build: '4fa4b03', en: 'Cards to play with on the home page', 'zh-Hant': '首頁的牌會動，還能點著玩', ja: 'ホーム画面のカードが動いて遊べる' },
       { build: '734b810', en: 'Address bar stays small on iPhones', 'zh-Hant': 'iPhone 上網址列會保持縮小', ja: 'iPhoneでアドレスバーが小さいままに' },
       { build: 'e443141', en: 'Full screen button', 'zh-Hant': '全螢幕按鈕', ja: '全画面ボタン' },
       { build: '9b28566', en: 'Change log', 'zh-Hant': '更新紀錄', ja: '更新履歴' },

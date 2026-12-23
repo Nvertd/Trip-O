@@ -63,7 +63,22 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .homebox { width: min(100%, 380px); display: grid; gap: 28px; }
 .brand { display: grid; gap: 10px; }
 .brand .fan { display: flex; height: 112px; margin-bottom: 14px; --w: 72px; }
-.brand .fan .card { margin-right: 8px; }
+.brand .fan .card { margin-right: 8px; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; transition: transform .42s var(--ease); animation: float 5s ease-in-out calc(var(--i) * -1.6s) infinite; }
+.fan .inner { transform: translateY(var(--lift, 0px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+.fan .card.up .inner { transform: translateY(var(--lift, 0px)) rotateX(var(--rx, 0deg)) rotateY(calc(180deg + var(--ry, 0deg))); }
+@media (hover: hover) { /* they fan out under the mouse, as on the games page */
+  .fan:hover .card { transform: translate(calc((var(--i) - 1) * 5px), calc((var(--i) - 1) * (var(--i) - 1) * 4px)) rotate(calc((var(--i) - 1) * 5deg)); }
+  .fan .card:hover { --lift: -8px; }
+}
+.fan .card:active { --lift: 3px; }
+.fan.dealing .card { animation: deal .6s var(--ease) calc(var(--i) * .1s) backwards; }
+.fan.dealing .inner { animation: unveil .6s var(--ease) calc(.35s + var(--i) * .12s) backwards; }
+.fan.set .card { animation: hop .6s var(--ease) calc(.3s + var(--i) * .1s) 2; }
+.fan.set .face { box-shadow: inset 0 0 0 3px var(--c); transition: box-shadow .3s .3s; }
+@keyframes float { 0%, 100% { translate: 0 -3px; } 50% { translate: 0 3px; } }
+@keyframes deal { from { opacity: 0; transform: translate(calc((1 - var(--i)) * 110%), 24px) rotate(calc((1 - var(--i)) * 8deg)); } }
+@keyframes unveil { from { transform: rotateY(0deg); } }
+@keyframes hop { 0%, 100% { translate: 0 0; } 40% { translate: 0 -18px; } }
 .me { display: flex; gap: 14px; align-items: center; }
 .namebox { flex: 1; min-width: 0; font-size: .875rem; font-weight: 600; color: var(--muted); display: grid; gap: 4px; }
 .me small { font-weight: 500; }

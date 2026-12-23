@@ -27,7 +27,7 @@
   --n7: #96700f; --n8: #427d39; --n9: #8a1935; --n10: #cc7a00; --n11: #8f8a0c; --n12: #2f957a;
 }
 *, *::before, *::after { box-sizing: border-box; }
-* { margin: 0; }
+* { margin: 0; touch-action: manipulation; } /* no zoom on a double tap; pinching still works */
 :root:lang(zh-Hant) { --cjk: "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei"; }
 :root:lang(ja) { --cjk: "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", "Meiryo"; }
 :root:lang(zh-Hant), :root:lang(ja) { line-break: strict; }

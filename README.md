@@ -25,7 +25,7 @@ their sets and can secretly swap a card with their partner.
 The game speaks English, Traditional Chinese and Japanese. It follows the device's
 language, and players can switch with the globe button.
 
-In the room and at the table, the **Settings** button holds connection info, leaving and
+In the room and at the table, the **Settings** button holds connection info, the change log, leaving and
 the build number, and at the table also ending the game (host only). It closes by itself
 after 3.25 seconds.
 

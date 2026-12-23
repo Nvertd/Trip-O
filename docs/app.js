@@ -428,9 +428,10 @@ function quit(error) {
 }
 // One place for everything in the room and at the table that isn't part of playing.
 const option = (path, label, go, cls = '') => el('button.btn.option' + cls, { type: 'button', onclick: e => { e.currentTarget.closest('dialog').close(); go(); } }, icon(path), label);
+const settingsButton = () => el('button.link.iconbtn', { type: 'button', title: t('settings'), ariaLabel: t('settings'), onclick: settings }, icon(SLIDERS));
 const SETTINGS_MS = 3250; // the window closes by itself after this long
 function settings() {
-  const d = dialog(el('h2', {}, t('settings')), el('.options', {}, option(SIGNAL, t('connInfo'), connInfo), table?.end, option(EXIT, t('leave'), leave, '.danger')), el('small.muted.build', {}, `build ${BUILD}`),
+  const d = dialog(el('h2', {}, t('settings')), el('.options', {}, option(SIGNAL, t('connInfo'), connInfo), option(HISTORY, t('changeLog'), changeLog), table?.end, option(EXIT, t('leave'), leave, '.danger')), el('small.muted.build', {}, `build ${BUILD}`),
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
   d.classList.add('settings');
   countdown(d, SETTINGS_MS);
@@ -716,7 +717,7 @@ function lobby() {
   const sliding = document.activeElement?.dataset?.name; // so the arrow keys keep working
   screen(el('.home.lobby', {}, el('.corner.left', {}, exit), el('.corner', {}, debugTools(),
     el('button.btn.howto', { type: 'button', onclick: howTo }, t('howTo')),
-    el('button.link.iconbtn', { type: 'button', title: t('settings'), ariaLabel: t('settings'), onclick: settings }, icon(SLIDERS)), fullButton(), languageButton(), themeButton()), el('div.homebox', {},
+    settingsButton(), fullButton(), languageButton(), themeButton()), el('div.homebox', {},
     el('.share', {},
       el('button.qrbtn', { type: 'button', title: t('copyLink'), ariaLabel: t('copyLink'), onclick: copyLink }, qr(), el('small.muted', {}, t('clickCopy'))),
       el('div', {}, el('.coderow', {}, el('h1', {}, code), el('button.iconbtn', { type: 'button', title: t('copyCode'), ariaLabel: t('copyCode'), onclick: copyCode }, icon(COPY))), el('p.muted', {}, t('scanShort')))),
@@ -776,7 +777,7 @@ function buildTable(g) {
   T.end = option(STOP, t('endGame'), endGame); // shown in the settings, to the host only
   T.view = el('.game', {},
     el('header.top', {}, T.self, T.debug = el('span'),
-      tool(BOOK, t('rulesShort'), howTo), tool(SLIDERS, t('settings'), settings), fullButton(), languageButton(), themeButton(), T.board),
+      tool(BOOK, t('rulesShort'), howTo), settingsButton(), fullButton(), languageButton(), themeButton(), T.board),
     T.root, T.mine);
   T.place = () => (small.matches && n > 4 ? T.slot : T.view.firstChild).prepend(T.self);
   T.place();

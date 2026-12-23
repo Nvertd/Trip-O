@@ -82,6 +82,7 @@ The target repository is set in `docs/config.js`.
 | `docs/room.js` | The referee: players, turns, timing. Shared by both options |
 | `docs/bot.js` | Computer players: memory, choices and the five levels |
 | `docs/net.js` | The two connection methods |
+| `docs/addressbar.js` | Keeps the address bar shrunk on iPhones |
 | `docs/config.js` | The switch between them |
 | `docs/app.js`, `docs/style.css` | Interface |
 | `docs/changes.js` | The change log on the home page: add what players would notice |

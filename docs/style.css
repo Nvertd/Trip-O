@@ -483,3 +483,14 @@ dialog .pairs { display: grid; gap: 8px; }
   .lobby .howto { padding: 0 10px; margin-right: 2px; }
   .lobby .debugtag { padding: 0 4px; font-size: .875rem; }
 }
+
+/* ---- iPhones: a tall page behind the table keeps the address bar shrunk (addressbar.js) ---- */
+.barstop { display: none; position: absolute; left: 0; width: 1px; height: 1px; scroll-snap-align: start; scroll-snap-stop: always; }
+.barroom { overscroll-behavior: none; scroll-snap-type: y mandatory; scrollbar-width: none; }
+.barroom .barstop { display: block; }
+.barroom body { height: calc(100vh + 1600px); }
+.barroom .game { position: fixed; inset: 0 0 auto; height: 100dvh; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+/* Safari ignores taps in the lowest 44px while its bar is shrunk. */
+.barstrip .mine { padding-bottom: 52px; }
+.barstrip dialog { max-height: calc(100dvh - 104px); }
+.barstrip .veil { padding-bottom: 52px; }

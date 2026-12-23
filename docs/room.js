@@ -3,6 +3,7 @@
 import { newGame, reveal, settle, viewFor, pickSwap, hold, resume, shuffle, winsNow, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { SKILL, LEVELS, PRESETS, TRAITS, TRAIT_MAX, skillOf, levelOf, newMind, sawCard, turnPassed, handsSwapped, chooseMove, chooseSwap } from './bot.js';
 import { randomName } from './names.js';
+import { DebugLog } from './debuglog.js';
 
 export const MISS_MS = 2400; // how long a mismatch stays visible
 export const HIT_MS = 1700;
@@ -39,22 +40,24 @@ export class Room {
     this.level = data?.level ?? 3; // the preset last chosen, 1 to 5
     this.minds = data?.minds ?? {}; // what each bot remembers of this game; seen is what everyone was shown
     this.debug = data?.debug ?? false;
-    this.lines = data?.lines ?? [];
-    this.began = data?.began ?? Date.now();
+    this.logs = new DebugLog(() => this.summary(), data?.logs);
     this.schedule(); // finish a reveal that was interrupted by a restart
     this.wakeBots();
   }
 
   toJSON() {
-    const { players, owner, game, nextId, first, coop, teams, locked, level, traits, minds, debug, lines, began } = this;
-    return { players, owner, game, nextId, first, coop, teams, locked, level, traits, minds, debug, lines, began };
+    const { players, owner, game, nextId, first, coop, teams, locked, level, traits, minds, debug } = this;
+    return { players, owner, game, nextId, first, coop, teams, locked, level, traits, minds, debug, logs: this.logs.toJSON() };
   }
 
   // Debug mode only. Players appear as p1, p2... and never by name.
   log(text) {
-    if (!this.debug) return;
-    this.lines.push(`${((Date.now() - this.began) / 1000).toFixed(1)} ${text}`);
-    if (this.lines.length > 500) this.lines.shift();
+    if (this.debug) this.logs.add(text);
+  }
+  // The first line of every log entry.
+  summary() {
+    const g = this.game, who = this.players.map(p => p.id + (p.bot ? ' bot' : p.online ? '' : ' offline')).join(', ');
+    return `here: ${who}${g ? `; game ${g.phase}, turn ${g.seats[g.turn].id}, sets ${g.seats.map(s => `${s.id}=${s.sets.join('+') || '-'}`).join(' ')}` : '; no game'}`;
   }
 
   // Returns an error code, or null when the player is in.
@@ -98,6 +101,14 @@ export class Room {
     p.leftAt = Date.now();
     this.log(p.id + ' offline');
     this.push();
+  }
+
+  // Left on purpose, which ends the log entry. Losing the connection or reloading doesn't.
+  left(p) {
+    p.online = false;
+    p.leftAt = Date.now();
+    this.log(p.id + ' left');
+    this.logs.end();
   }
 
   // Everyone here who isn't a bot.
@@ -235,6 +246,7 @@ export class Room {
       case 'lobby':
         if (!isHost || !g) return;
         this.log(g.phase === 'over' ? 'back to room' : 'game ended by host');
+        if (g.phase !== 'over') this.logs.end(); // a finished game has already ended its entry
         this.game = null;
         this.schedule(); // drops any countdown still running
         for (const x of this.people) if (x !== p) this.send(x.key, { t: 'notice', code: g.phase === 'over' ? 'back' : 'ended', name: p.name });
@@ -246,13 +258,17 @@ export class Room {
         if (who.key === this.owner) this.owner = p.key; // removed for good, so the room changes hands
         if (!who.bot) this.send(who.key, { t: 'error', code: 'removed' });
         this.log('removed ' + who.id);
+        if (!who.bot && who.online) this.logs.end();
         break;
       }
+      case 'leave':
+        this.left(p);
+        break;
       case 'note': // device details and errors reported by a player's browser
         if (typeof msg.text === 'string') this.log(`${p.id} ${msg.text.replace(/\s+/g, ' ').slice(0, 180)}`);
         return;
       case 'log':
-        if (isHost && this.debug) this.send(key, { t: 'log', lines: this.lines });
+        if (isHost && this.debug) this.send(key, { t: 'log', entries: this.logs.entries });
         return;
       default:
         return;
@@ -338,7 +354,10 @@ export class Room {
     const g = this.game, taken = g.phase === 'hit' && { v: g.shown[0], low: Object.fromEntries(g.seats.map(s => [s.id, s.lo])) };
     settle(g);
     this.eachMind((mind, skill) => turnPassed(mind, skill, g, taken));
-    if (this.game.phase === 'over') this.log(`win ${this.game.winner} ${this.game.winSets.join('+')}`);
+    if (this.game.phase === 'over') {
+      this.log(`win ${this.game.winner} ${this.game.winSets.join('+')}`);
+      this.logs.end();
+    }
   }
 
   schedule() {

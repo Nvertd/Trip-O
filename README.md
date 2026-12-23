@@ -70,7 +70,10 @@ To keep the page on GitHub Pages and use Cloudflare only as the referee, also pu
 ## Debug mode
 
 Turn on **Debug mode** when creating a room to record what happens in it. The host can
-then open **Debug log** and save it as a file in `logs/` on the `debug-logs` branch.
+then open **Debug log**, in the room, at the table or on the win screen. The log is split
+into entries, named by the time they began. A new one begins after a game ends or a player
+leaves the room. The host picks one or more and downloads them, or saves them as a file in
+`logs/` on the `debug-logs` branch.
 GitHub asks the host to confirm the save, so no access key is kept in the page. Logs in a
 public repository are public. They list players as p1, p2 and so on, never by name.
 The target repository is set in `docs/config.js`.
@@ -84,6 +87,7 @@ The target repository is set in `docs/config.js`.
 | `docs/bot.js` | Computer players: memory, choices and the five levels |
 | `docs/net.js` | The two connection methods |
 | `docs/addressbar.js` | Keeps the address bar shrunk on iPhones, once a swipe has hidden it |
+| `docs/debuglog.js` | Debug mode's log entries and the files made from them |
 | `docs/config.js` | The switch between them |
 | `docs/app.js`, `docs/style.css` | Interface |
 | `docs/changes.js` | The change log on the home page: add what players would notice |

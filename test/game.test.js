@@ -95,12 +95,42 @@ test('debug log: off by default, host only, no names or keys', () => {
     for (let i = 0; i < 2; i++) room.message(key(i), { t: 'log' });
     assert.ok(!box[key(1)].some(m => m.t === 'log'));
     const log = box[key(0)].find(m => m.t === 'log');
-    if (!debug) { assert.equal(log, undefined); assert.equal(room.lines.length, 0); continue; }
-    const text = log.lines.join('\n');
+    if (!debug) { assert.equal(log, undefined); assert.equal(room.logs.entries.length, 0); continue; }
+    const text = log.entries.flatMap(e => e.lines).join('\n');
     assert.match(text, /p2 device 1x1/);
     assert.match(text, /mid1=\d+/);
     assert.doesNotMatch(text, /Secretname|secret-key/);
   }
+});
+
+test('debug log: a new entry after a game ends or a player leaves, not after a reload', () => {
+  const room = new Room({ send() {}, save() {}, later: () => () => {} }), key = i => 'secret-key-number-' + i;
+  const count = () => room.logs.entries.length;
+  for (let i = 0; i < 4; i++) room.join(key(i), { name: 'N' + i, create: i === 0, debug: true });
+  room.message(key(0), { t: 'start' });
+  room.offline(key(3));
+  room.join(key(3), { name: 'N3' });
+  assert.equal(count(), 1);
+  const g = room.game, winner = g.seats[g.turn].id;
+  g.phase = 'hit';
+  g.shown = [7, 7, 7]; // three sevens win at once
+  room.finish();
+  assert.equal(g.phase, 'over');
+  assert.match(room.logs.entries[0].lines.at(-1), new RegExp(`win ${winner}`));
+  assert.equal(count(), 1, 'the finished game stays the newest until something happens');
+  room.message(key(0), { t: 'start' });
+  assert.equal(count(), 2);
+  assert.match(room.logs.entries[1].lines[0], /^0\.0 here: p1, p2, p3, p4/);
+  room.message(key(3), { t: 'leave' });
+  room.offline(key(3)); // the connection closes right after
+  assert.match(room.logs.entries[1].lines.at(-1), /p4 left$/);
+  room.join(key(3), { name: 'N3' });
+  assert.equal(count(), 3);
+  assert.match(room.logs.entries[2].lines[0], /game turn/);
+  room.message(key(0), { t: 'lobby' });
+  room.message(key(0), { t: 'start' });
+  assert.equal(count(), 4);
+  assert.deepEqual(new Room({ send() {}, save() {}, later: () => () => {} }, structuredClone(room.toJSON())).logs.toJSON(), room.logs.toJSON());
 });
 
 test('names: English letters and digits only, 12 at most', () => {
